@@ -974,7 +974,7 @@ const App = () => {
 };
 ```
 
-### [ata-validator](https://github.com/nicholasgasior/ata-validator)
+### [ata-validator](https://github.com/ata-core/ata-validator)
 
 A JSON Schema-based validator for JavaScript and TypeScript
 
