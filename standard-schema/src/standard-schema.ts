@@ -136,10 +136,7 @@ export function standardSchemaResolver<
   } = {},
 ): Resolver<Input, Context, Output | Input> {
   return async (values, _, options) => {
-    let result = schema['~standard'].validate(values);
-    if (result instanceof Promise) {
-      result = await result;
-    }
+    const result = await schema['~standard'].validate(values);
 
     if (result.issues) {
       const errors = parseErrorSchema(
