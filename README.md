@@ -479,8 +479,8 @@ const App = () => {
 
   return (
     <form onSubmit={handleSubmit((d) => console.log(d))}>
-      <input {...register('name')} />
-      {errors.name?.message && <p>{errors.name?.message}</p>}
+      <input {...register('username')} />
+      {errors.username?.message && <p>{errors.username?.message}</p>}
       <input type="number" {...register('age', { valueAsNumber: true })} />
       {errors.age?.message && <p>{errors.age?.message}</p>}
       <input type="submit" />
@@ -519,9 +519,9 @@ const App = () => {
 
   return (
     <form onSubmit={handleSubmit((d) => console.log(d))}>
-      <input {...register('name')} />
-      {errors.name?.message && <p>{errors.name?.message}</p>}
-      <input type="number" {...register('age')} />
+      <input {...register('username')} />
+      {errors.username?.message && <p>{errors.username?.message}</p>}
+      <input type="number" {...register('age', { valueAsNumber: true })} />
       {errors.age?.message && <p>{errors.age?.message}</p>}
       <input type="submit" />
     </form>
@@ -757,7 +757,7 @@ import { z } from 'zod';
 // Use your favorite validation library
 const schema = z.object({
   username: z.string().min(1, { message: 'Required' }),
-  password: z.number().min(1, { message: 'Required' }),
+  password: z.string().min(1, { message: 'Required' }),
 });
 
 const App = () => {
