@@ -395,9 +395,9 @@ Validate your data with powerful decoders.
 import React from 'react';
 import { useForm } from 'react-hook-form';
 import { ioTsResolver } from '@hookform/resolvers/io-ts';
-import t from 'io-ts';
+import * as t from 'io-ts';
 // you don't have to use io-ts-types, but it's very useful
-import tt from 'io-ts-types';
+import * as tt from 'io-ts-types';
 
 const schema = t.type({
   username: t.string,
@@ -874,7 +874,12 @@ import { useForm } from 'react-hook-form';
 import { fluentValidationResolver } from '@hookform/resolvers/fluentvalidation-ts';
 import { Validator } from 'fluentvalidation-ts';
 
-class FormDataValidator extends Validator<FormData> {
+type FormValues = {
+  username: string;
+  password: string;
+};
+
+class FormDataValidator extends Validator<FormValues> {
   constructor() {
     super();
 
