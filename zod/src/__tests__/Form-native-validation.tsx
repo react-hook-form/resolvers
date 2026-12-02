@@ -10,7 +10,9 @@ const PASSWORD_REQUIRED_MESSAGE = 'password field is required';
 
 const schema = z.object({
   username: z.string().nonempty({ message: USERNAME_REQUIRED_MESSAGE }),
-  password: z.string().nonempty({ message: PASSWORD_REQUIRED_MESSAGE }),
+  account: z.object({
+    password: z.string().nonempty({ message: PASSWORD_REQUIRED_MESSAGE }),
+  }),
 });
 
 type FormData = z.infer<typeof schema>;
@@ -29,7 +31,7 @@ function TestComponent({ onSubmit }: Props) {
     <form onSubmit={handleSubmit(onSubmit)}>
       <input {...register('username')} placeholder="username" />
 
-      <input {...register('password')} placeholder="password" />
+      <input {...register('account.password')} placeholder="password" />
 
       <button type="submit">submit</button>
     </form>

@@ -1,4 +1,4 @@
-import { Field, FieldError, InternalFieldName } from 'react-hook-form';
+import { Field, FieldError, InternalFieldName, set } from 'react-hook-form';
 import { validateFieldsNatively } from '../validateFieldsNatively';
 
 const flatObject: Record<string, FieldError> = {
@@ -59,4 +59,32 @@ test('validates natively fields', () => {
 
   expect(mockReportValidity).toHaveBeenCalledTimes(2);
   expect(mockSetCustomValidity).toHaveBeenCalledTimes(2);
+});
+
+test('sets the native validation message on a registered nested field', () => {
+  const ref = document.createElement('input');
+  const fields = {};
+  set(fields, 'address.city', { name: 'address.city', ref });
+
+  validateFieldsNatively(
+    { 'address.city': { type: 'required', message: 'Enter a city' } },
+    { fields, names: ['address.city'], shouldUseNativeValidation: true },
+  );
+
+  expect(ref.validationMessage).toBe('Enter a city');
+});
+
+test('uses the exact field key when names are omitted', () => {
+  const ref = document.createElement('input');
+  const fields = {
+    address: { name: 'address', ref: document.createElement('input') },
+    'address.name': { name: 'address.name', ref },
+  };
+
+  validateFieldsNatively(
+    { 'address.name': { type: 'required', message: 'Enter an address name' } },
+    { fields, shouldUseNativeValidation: true },
+  );
+
+  expect(ref.validationMessage).toBe('Enter an address name');
 });
