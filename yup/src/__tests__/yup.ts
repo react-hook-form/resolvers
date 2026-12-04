@@ -149,6 +149,17 @@ describe('yupResolver', () => {
     );
   });
 
+  it('should report the error when abortEarly is true', async () => {
+    const result = await yupResolver(schema, { abortEarly: true })(
+      invalidData,
+      undefined,
+      { fields, shouldUseNativeValidation },
+    );
+
+    expect(result.values).toEqual({});
+    expect(Object.keys(result.errors)).toHaveLength(1);
+  });
+
   it('should throw an error without inner property', async () => {
     const result = await yupResolver(schemaWithWhen)(
       { name: 'test', value: '' },
