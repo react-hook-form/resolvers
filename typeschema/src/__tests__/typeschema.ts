@@ -112,6 +112,30 @@ describe('typeschemaResolver', () => {
     );
   });
 
+  it('should map issue path segments to field paths', async () => {
+    // Valibot reports each path item as a `{ key }` path segment object
+    const valibotSchema = v.object({
+      username: v.pipe(v.string(), v.minLength(3, 'Too short')),
+      like: v.array(v.object({ id: v.number('Must be a number') })),
+    });
+
+    const result = await typeschemaResolver(valibotSchema)(
+      { username: 'ab', like: [{ id: 'one' }] } as any,
+      undefined,
+      { fields: {}, shouldUseNativeValidation },
+    );
+
+    expect(result).toEqual({
+      errors: {
+        username: { message: 'Too short', type: '', ref: undefined },
+        like: [
+          { id: { message: 'Must be a number', type: '', ref: undefined } },
+        ],
+      },
+      values: {},
+    });
+  });
+
   it('should throw any error unrelated to TypeSchema', async () => {
     const schemaWithCustomError = schema.refine(() => {
       throw Error('custom error');
