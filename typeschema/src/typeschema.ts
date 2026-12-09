@@ -1,5 +1,6 @@
 import { toNestErrors, validateFieldsNatively } from '@hookform/resolvers';
 import { StandardSchemaV1 } from '@standard-schema/spec';
+import { getDotPath } from '@standard-schema/utils';
 import {
   FieldError,
   FieldErrors,
@@ -21,7 +22,8 @@ const parseErrorSchema = (
   const errors: Record<string, FieldError> = Object.create(null);
 
   for (const error of schemaErrors) {
-    const _path = error.path?.join('.') ?? '';
+    // Path items may be `{ key }` segment objects, e.g. with Valibot
+    const _path = getDotPath(error) ?? '';
 
     if (!errors[_path]) {
       errors[_path] = { message: error.message, type: '' };
