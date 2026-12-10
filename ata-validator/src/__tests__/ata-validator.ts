@@ -110,4 +110,53 @@ describe('ataResolver', () => {
 
     expect(result.errors).toEqual({});
   });
+
+  it.each(
+    ['a/b', 'a~b', 'a~1b'].flatMap((name) =>
+      [false, true].map((required) => ({ name, required })),
+    ),
+  )(
+    'should preserve $name with required=$required',
+    async ({ name, required }) => {
+      const result = await ataResolver({
+        type: 'object',
+        properties: { [name]: { type: 'string' } },
+        required: [name],
+      })(required ? {} : { [name]: 1 }, undefined, {
+        fields: {},
+        shouldUseNativeValidation,
+      });
+
+      expect(Object.keys(result.errors)).toEqual([name]);
+      expect(result.errors[name]?.type).toBe(required ? 'required' : 'type');
+    },
+  );
+
+  it.each([false, true])(
+    'should preserve nested escaped paths with required=%s',
+    async (required) => {
+      const result = await ataResolver({
+        type: 'object',
+        properties: {
+          'parent/~1': {
+            type: 'object',
+            properties: { 'a~1/b': { type: 'string' } },
+            required: ['a~1/b'],
+          },
+        },
+        required: ['parent/~1'],
+      })({ 'parent/~1': required ? {} : { 'a~1/b': 1 } }, undefined, {
+        fields: {},
+        shouldUseNativeValidation,
+      });
+
+      expect(result.errors).toEqual({
+        'parent/~1': {
+          'a~1/b': expect.objectContaining({
+            type: required ? 'required' : 'type',
+          }),
+        },
+      });
+    },
+  );
 });
