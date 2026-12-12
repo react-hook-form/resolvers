@@ -79,3 +79,34 @@ test("form's native validation with Yup", async () => {
   expect(passwordField.validity.valid).toBe(true);
   expect(passwordField.validationMessage).toBe('');
 });
+
+test('shows and clears the native message for a field array input', async () => {
+  const schema = Yup.object({
+    contacts: Yup.array().of(
+      Yup.object({ email: Yup.string().required('Enter an email') }),
+    ),
+  });
+
+  function Contacts() {
+    const { register, handleSubmit } = useForm({
+      resolver: yupResolver(schema),
+      shouldUseNativeValidation: true,
+    });
+
+    return (
+      <form onSubmit={handleSubmit(vi.fn())}>
+        <input {...register('contacts.0.email')} />
+        <button>Save</button>
+      </form>
+    );
+  }
+
+  render(<Contacts />);
+  const input = screen.getByRole<HTMLInputElement>('textbox');
+
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  expect(input.validationMessage).toBe('Enter an email');
+
+  await user.type(input, 'a@example.com');
+  expect(input.validationMessage).toBe('');
+});
