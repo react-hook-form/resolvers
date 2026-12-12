@@ -13,7 +13,10 @@ const setCustomValidity = (
   errors: FieldErrors,
 ) => {
   if (ref && 'reportValidity' in ref) {
-    const error = get(errors, fieldPath) as FieldError | undefined;
+    // Yup reports array indices as contacts[0].email, while RHF registers contacts.0.email.
+    const error: FieldError | undefined =
+      get(errors, fieldPath) ??
+      errors[fieldPath.replace(/\.(\d+)(?=\.|$)/g, '[$1]')];
     ref.setCustomValidity((error && error.message) || '');
 
     ref.reportValidity();
