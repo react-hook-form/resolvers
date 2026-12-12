@@ -13,12 +13,19 @@ const parseErrorSchema = (
   for (let index = 0; index < ataErrors.length; index += 1) {
     const error = ataErrors[index];
 
-    const instancePath =
-      error.keyword === 'required'
-        ? `${error.instancePath}/${error.params.missingProperty}`
-        : error.instancePath;
+    // `instancePath` is a JSON Pointer, so `/` and `~` inside a property
+    // name arrive escaped as `~1` and `~0`.
+    const pathSegments = error.instancePath
+      .split('/')
+      .slice(1)
+      .map((segment) => segment.replace(/~1/g, '/').replace(/~0/g, '~'));
 
-    const path = instancePath.substring(1).replace(/\//g, '.');
+    // `missingProperty` is the raw property name, not a JSON Pointer.
+    if (error.keyword === 'required') {
+      pathSegments.push(String(error.params.missingProperty));
+    }
+
+    const path = pathSegments.join('.');
 
     if (!parsedErrors[path]) {
       parsedErrors[path] = {
