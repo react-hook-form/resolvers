@@ -16,6 +16,9 @@ export const toNestErrors = <TFieldValues extends FieldValues>(
   options.shouldUseNativeValidation && validateFieldsNatively(errors, options);
 
   const fieldErrors = {} as FieldErrors<TFieldValues>;
+  const fieldArrayPaths = getFieldArrayPaths(
+    options.names || Object.keys(errors),
+  );
   for (const path in errors) {
     const field = get(options.fields, path) as Field['_f'] | undefined;
     // Radio/checkbox fields keep a placeholder `ref` (`{ name, type }`) and
@@ -25,7 +28,7 @@ export const toNestErrors = <TFieldValues extends FieldValues>(
       ref: field && field.refs ? field.refs[0] : field && field.ref,
     });
 
-    if (isNameInFieldArray(options.names || Object.keys(errors), path)) {
+    if (fieldArrayPaths.has(escapeBrackets(path))) {
       const fieldArrayErrors = Object.assign({}, get(fieldErrors, path));
 
       set(fieldArrayErrors, 'root', error);
@@ -38,21 +41,25 @@ export const toNestErrors = <TFieldValues extends FieldValues>(
   return fieldErrors;
 };
 
-const isNameInFieldArray = (
-  names: InternalFieldName[],
-  name: InternalFieldName,
-) => {
-  const path = escapeForRegex(name);
-  return names.some((n) => escapeBrackets(n).match(`^${path}\\.\\d+`));
+// Collects every path that is followed by `.<digit>` in one of the names,
+// i.e. every name that is a field array. Building the set once keeps the
+// lookup for each error constant, instead of rescanning every registered
+// name for every error.
+const getFieldArrayPaths = (names: InternalFieldName[]) => {
+  const paths = new Set<string>();
+  for (const name of names) {
+    const path = escapeBrackets(name);
+    for (let i = path.indexOf('.'); i !== -1; i = path.indexOf('.', i + 1)) {
+      const next = path.charCodeAt(i + 1);
+      if (next >= 48 && next <= 57) {
+        paths.add(path.slice(0, i));
+      }
+    }
+  }
+  return paths;
 };
 
 // Removes brackets to match react-hook-form's `set` method behavior.
 function escapeBrackets(input: string): string {
   return input.replace(/\[(\d+)]/g, '.$1').replace(/[[\]]/g, '');
-}
-
-// Removes brackets then escapes regex metacharacters so a field name can be
-// safely embedded in a regex pattern without causing a SyntaxError.
-function escapeForRegex(input: string): string {
-  return escapeBrackets(input).replace(/[.*+?^${}()|\\]/g, '\\$&');
 }

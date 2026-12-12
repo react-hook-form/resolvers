@@ -444,3 +444,33 @@ test('should correctly validate object with special characters', () => {
     },
   });
 });
+
+test('does not rescan every field name for each error in a large field array', () => {
+  const rows = 300;
+  const names: InternalFieldName[] = [];
+  const errors: Record<string, FieldError> = {};
+  for (let i = 0; i < rows; i++) {
+    names.push(`items.${i}.name`);
+    errors[`items.${i}.name`] = { type: 'required', message: 'required' };
+  }
+  errors.items = { type: 'min', message: 'too many items' };
+
+  const replace = vi.spyOn(String.prototype, 'replace');
+  const result = toNestErrors(errors, {
+    names: ['items', ...names],
+    fields: {},
+    shouldUseNativeValidation: false,
+  });
+  const replaceCalls = replace.mock.calls.length;
+  replace.mockRestore();
+
+  expect(result.items?.root).toEqual({
+    type: 'min',
+    message: 'too many items',
+    ref: undefined,
+  });
+  expect((result.items as any)[rows - 1].name.message).toBe('required');
+  // Linear in the number of names and errors: rescanning every name for
+  // every error would take about 2 * rows * rows (180,000) calls here.
+  expect(replaceCalls).toBeLessThan(20 * rows);
+});
