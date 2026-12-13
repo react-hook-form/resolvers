@@ -614,6 +614,8 @@ const App = () => {
 };
 ```
 
+When the schema contains a [codec](https://sinclairzx81.github.io/typebox/#/docs/type/codec), the submitted values are decoded with `Value.Decode` (or `Validator.Decode` for a compiled schema). Decoding also applies defaults and removes properties the schema does not declare. Schemas without a codec return the values as they are.
+
 #### With `Compile`
 
 A high-performance JIT of `TypeBox`, [read more](https://sinclairzx81.github.io/typebox/#/docs/compile/overview)

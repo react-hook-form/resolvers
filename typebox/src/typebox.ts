@@ -94,6 +94,13 @@ export function typeboxResolver<
   Context,
   StaticDecode<Schema, TypeContext>
 > {
+  // Only codecs change a value between input and output, so values are
+  // decoded only when the schema has one and are returned as they are otherwise.
+  const hasCodec =
+    schema instanceof Validator
+      ? Value.HasCodec(schema.Context(), schema.Type())
+      : Value.HasCodec(schema);
+
   return async (values: Static<Schema, TypeContext>, _, options) => {
     const errors = expandRequiredErrors(
       schema instanceof Validator
@@ -104,9 +111,17 @@ export function typeboxResolver<
     options.shouldUseNativeValidation && validateFieldsNatively({}, options);
 
     if (!errors.length) {
+      let decoded: unknown = values;
+      if (hasCodec) {
+        decoded =
+          schema instanceof Validator
+            ? (schema as Validator<TypeContext, Schema>).Decode(values)
+            : Value.Decode(schema, values);
+      }
+
       return {
         errors: {},
-        values: values as StaticDecode<Schema, TypeContext>,
+        values: decoded as StaticDecode<Schema, TypeContext>,
       };
     }
 

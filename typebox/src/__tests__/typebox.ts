@@ -34,6 +34,7 @@ describe('typeboxResolver', () => {
     });
 
     expect(result).toEqual({ errors: {}, values: validData });
+    expect(result.values).toBe(validData);
   });
 
   /**
@@ -169,5 +170,43 @@ describe('typeboxResolver', () => {
         id: string;
       }>
     >();
+  });
+
+  it('should return the decoded values when the schema has a codec', async () => {
+    const codecSchema = Type.Object({
+      id: Type.Codec(Type.Number()).Decode(String).Encode(Number),
+    });
+    const input = { id: 3 };
+
+    const result = await typeboxResolver(codecSchema)(input, undefined, {
+      fields: {},
+      shouldUseNativeValidation,
+    });
+
+    expect(result).toEqual({ errors: {}, values: { id: '3' } });
+    expect(input).toEqual({ id: 3 });
+  });
+
+  it('should decode with Value.Decode, which also applies defaults and removes unknown properties', async () => {
+    const codecSchema = Type.Object({
+      id: Type.Codec(Type.Number()).Decode(String).Encode(Number),
+      tags: Type.Array(
+        Type.Codec(Type.String())
+          .Decode((tag) => tag.toUpperCase())
+          .Encode((tag) => tag.toLowerCase()),
+      ),
+      note: Type.Optional(Type.String({ default: 'none' })),
+    });
+
+    const result = await typeboxResolver(codecSchema)(
+      { id: 3, tags: ['a', 'b'], extra: 'not in the schema' } as never,
+      undefined,
+      { fields: {}, shouldUseNativeValidation },
+    );
+
+    expect(result).toEqual({
+      errors: {},
+      values: { id: '3', tags: ['A', 'B'], note: 'none' },
+    });
   });
 });
