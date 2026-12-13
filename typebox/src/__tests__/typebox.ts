@@ -36,6 +36,40 @@ describe('typeboxResolver', () => {
     expect(result).toEqual({ errors: {}, values: validData });
   });
 
+  it('should return decoded values for a schema with a codec', async () => {
+    const codecSchema = Type.Object({
+      id: Type.Codec(Type.Number())
+        .Decode((value) => String(value))
+        .Encode((value) => Number.parseInt(value)),
+    });
+
+    const result = await typeboxResolver(codecSchema)({ id: 3 }, undefined, {
+      fields,
+      shouldUseNativeValidation,
+    });
+
+    expect(result).toEqual({ errors: {}, values: { id: '3' } });
+  });
+
+  it('should return decoded values for a compiled schema with a codec', async () => {
+    const codecSchema = Type.Object({
+      id: Type.Codec(Type.Number())
+        .Decode((value) => String(value))
+        .Encode((value) => Number.parseInt(value)),
+    });
+
+    const result = await typeboxResolver(Compile(codecSchema))(
+      { id: 3 },
+      undefined,
+      {
+        fields,
+        shouldUseNativeValidation,
+      },
+    );
+
+    expect(result).toEqual({ errors: {}, values: { id: '3' } });
+  });
+
   /**
    * Type inference tests
    */
