@@ -104,9 +104,19 @@ export function typeboxResolver<
     options.shouldUseNativeValidation && validateFieldsNatively({}, options);
 
     if (!errors.length) {
+      let decodedValues: unknown = values;
+
+      if (schema instanceof Validator) {
+        decodedValues = (schema as Validator<TypeContext, Schema>).Decode(
+          values,
+        );
+      } else if (Value.HasCodec(schema)) {
+        decodedValues = Value.Decode(schema, values);
+      }
+
       return {
         errors: {},
-        values: values as StaticDecode<Schema, TypeContext>,
+        values: decodedValues as StaticDecode<Schema, TypeContext>,
       };
     }
 
