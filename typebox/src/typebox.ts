@@ -101,9 +101,9 @@ export function typeboxResolver<
         : Value.Errors(schema, values),
     );
 
-    options.shouldUseNativeValidation && validateFieldsNatively({}, options);
-
     if (!errors.length) {
+      options.shouldUseNativeValidation && validateFieldsNatively({}, options);
+
       let decodedValues: unknown = values;
 
       if (schema instanceof Validator) {

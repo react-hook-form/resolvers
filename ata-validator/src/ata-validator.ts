@@ -62,7 +62,9 @@ export const ataResolver: Resolver = (
   return async (values, _, options) => {
     const result = validator.validate(values);
 
-    options.shouldUseNativeValidation && validateFieldsNatively({}, options);
+    if (result.valid && options.shouldUseNativeValidation) {
+      validateFieldsNatively({}, options);
+    }
 
     return result.valid
       ? {

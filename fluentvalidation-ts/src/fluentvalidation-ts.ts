@@ -68,7 +68,9 @@ export function fluentValidationResolver<TFieldValues extends FieldValues>(
     const validationResult = validator.validate(values);
     const isValid = Object.keys(validationResult).length === 0;
 
-    options.shouldUseNativeValidation && validateFieldsNatively({}, options);
+    if (isValid && options.shouldUseNativeValidation) {
+      validateFieldsNatively({}, options);
+    }
 
     return isValid
       ? {
@@ -97,7 +99,9 @@ export function fluentAsyncValidationResolver<
     const validationResult = await validator.validateAsync(values);
     const isValid = Object.keys(validationResult).length === 0;
 
-    options.shouldUseNativeValidation && validateFieldsNatively({}, options);
+    if (isValid && options.shouldUseNativeValidation) {
+      validateFieldsNatively({}, options);
+    }
 
     return isValid
       ? {
