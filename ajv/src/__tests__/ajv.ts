@@ -160,6 +160,33 @@ describe('ajvResolver', () => {
     },
   );
 
+  it('attaches each missing dependency to its own field', async () => {
+    const name = 'shipping.postcode';
+    const ref = document.createElement('input');
+    const result = await ajvResolver<{ shipping: Record<string, string> }>({
+      type: 'object',
+      properties: {
+        shipping: {
+          type: 'object',
+          required: [],
+          dependencies: { country: ['city', 'postcode'] },
+          errorMessage: 'Complete the address',
+        },
+      },
+      required: ['shipping'],
+    })({ shipping: { country: 'GB' } }, undefined, {
+      fields: { [name]: { name, ref } },
+      names: [name],
+      shouldUseNativeValidation: true,
+    });
+
+    const error = { type: 'dependencies', message: 'Complete the address' };
+    expect(result.errors).toEqual({
+      shipping: { city: error, postcode: { ...error, ref } },
+    });
+    expect(ref.validationMessage).toBe(error.message);
+  });
+
   it('should not mutate the input values object when `useDefaults` fills in missing properties (#647)', async () => {
     interface DataWithDefaults {
       user: { name: string; lastName: string };
