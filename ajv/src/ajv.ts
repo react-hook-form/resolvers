@@ -129,7 +129,9 @@ export const ajvResolver: Resolver =
       errors = error.errors;
     }
 
-    options.shouldUseNativeValidation && validateFieldsNatively({}, options);
+    if (valid && options.shouldUseNativeValidation) {
+      validateFieldsNatively({}, options);
+    }
 
     return valid
       ? { values: parsedValues, errors: {} }

@@ -67,7 +67,9 @@ test("form's native validation with Ajv", async () => {
   expect(passwordField.validity.valid).toBe(true);
   expect(passwordField.validationMessage).toBe('');
 
+  const reportValidity = vi.spyOn(usernameField, 'reportValidity');
   await user.click(screen.getByText(/submit/i));
+  expect(reportValidity).toHaveBeenCalledTimes(1);
 
   // username
   usernameField = screen.getByPlaceholderText(/username/i) as HTMLInputElement;
