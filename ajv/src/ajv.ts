@@ -21,8 +21,8 @@ const parseErrorSchema = (
       .slice(1)
       .map((segment) => segment.replace(/~1/g, '/').replace(/~0/g, '~'));
 
-    // Ajv will return empty instancePath when require error
-    if (error.keyword === 'required') {
+    // Both keywords report the parent object in instancePath.
+    if (error.keyword === 'required' || error.keyword === 'dependencies') {
       pathSegments.push(error.params.missingProperty);
     }
 
