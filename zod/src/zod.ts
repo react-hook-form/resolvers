@@ -38,7 +38,7 @@ const isZod4Schema = (schema: any): schema is z4.$ZodType => {
 };
 
 function parseZod3Issues(
-  zodErrors: z3.ZodIssue[],
+  issues: z3.ZodIssue[],
   validateAllFieldCriteria: boolean,
 ) {
   // A null-prototype object avoids false-positive hits from inherited
@@ -46,8 +46,10 @@ function parseZod3Issues(
   // named after one of them — a plain `{}` would make `!errors[_path]`
   // truthy-skip those paths and silently drop their errors.
   const errors: Record<string, FieldError> = Object.create(null);
-  for (; zodErrors.length; ) {
-    const error = zodErrors[0];
+  // Union branches are queued below. Leave the original issues intact.
+  const zodErrors = issues.slice();
+  for (let i = 0; i < zodErrors.length; i++) {
+    const error = zodErrors[i];
     const { code, message, path } = error;
     const _path = path.join('.');
 
@@ -94,22 +96,20 @@ function parseZod3Issues(
           : error.message,
       ) as FieldError;
     }
-
-    zodErrors.shift();
   }
 
   return errors;
 }
 
 function parseZod4Issues(
-  zodErrors: z4.$ZodIssue[],
+  issues: z4.$ZodIssue[],
   validateAllFieldCriteria: boolean,
 ) {
   // See the matching comment in `parseZod3Issues` above.
   const errors: Record<string, FieldError> = Object.create(null);
-  // const _zodErrors = zodErrors as z4.$ZodISsue; //
-  for (; zodErrors.length; ) {
-    const error = zodErrors[0];
+  const zodErrors = issues.slice();
+  for (let i = 0; i < zodErrors.length; i++) {
+    const error = zodErrors[i];
     const { code, message, path } = error;
     const _path = path.join('.');
 
@@ -159,8 +159,6 @@ function parseZod4Issues(
           : error.message,
       ) as FieldError;
     }
-
-    zodErrors.shift();
   }
 
   return errors;
