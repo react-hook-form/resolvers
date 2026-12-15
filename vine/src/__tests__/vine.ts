@@ -1,5 +1,5 @@
 import { renderHook } from '@testing-library/react';
-import vine from '@vinejs/vine';
+import vine, { SimpleErrorReporter } from '@vinejs/vine';
 import { Resolver, useForm } from 'react-hook-form';
 import { SubmitHandler } from 'react-hook-form';
 import { vineResolver } from '..';
@@ -18,6 +18,34 @@ describe('vineResolver', () => {
 
     expect(schemaSpy).toHaveBeenCalledTimes(1);
     expect(result).toEqual({ errors: {}, values: validData });
+  });
+
+  it('preserves the errors collected by the Vine reporter', async () => {
+    const reporter = new SimpleErrorReporter();
+    const result = await vineResolver(schema, {
+      errorReporter: () => reporter,
+    })(invalidData, undefined, { fields, shouldUseNativeValidation });
+
+    expect(reporter.errors).toContainEqual(
+      expect.objectContaining({
+        field: 'username',
+        message: result.errors.username?.message,
+      }),
+    );
+  });
+
+  it('keeps each message intact when the same rule fails twice', async () => {
+    const validator = vine.create({
+      code: vine.string().bail(false).regex(/[A-Z]/).regex(/\d/),
+    });
+    const result = await vineResolver(validator)({ code: 'abc' }, undefined, {
+      fields: {},
+      criteriaMode: 'all',
+      shouldUseNativeValidation,
+    });
+
+    const error = result.errors.code;
+    expect(error?.types?.regex).toEqual([error?.message, error?.message]);
   });
 
   it('should return a single error from vineResolver when validation fails', async () => {
