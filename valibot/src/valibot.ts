@@ -91,8 +91,7 @@ export function valibotResolver<Input extends FieldValues, Context, Output>(
       const errors: Record<string, FieldError> = Object.create(null);
 
       // Iterate over issues to add them to errors object
-      for (; result.issues.length; ) {
-        const issue = result.issues[0];
+      result.issues.forEach((issue) => {
         // Object-level checks report no dot path; keep them on the empty key
         const path = getDotPath(issue) ?? '';
 
@@ -118,9 +117,7 @@ export function valibotResolver<Input extends FieldValues, Context, Output>(
               : issue.message,
           ) as FieldError;
         }
-
-        result.issues.shift();
-      }
+      });
 
       // Return resolver result with errors
       return {
