@@ -21,8 +21,7 @@ function parseErrorSchema(
   // those paths and silently drop their errors.
   const schemaErrors: Record<string, FieldError> = Object.create(null);
 
-  for (; vineErrors.length; ) {
-    const error = vineErrors[0];
+  vineErrors.forEach((error) => {
     const path = error.field;
 
     if (!(path in schemaErrors)) {
@@ -38,12 +37,15 @@ function parseErrorSchema(
         validateAllFieldCriteria,
         schemaErrors,
         error.rule,
-        messages ? [...(messages as string[]), error.message] : error.message,
+        messages
+          ? ([] as string[]).concat(
+              messages as string | string[],
+              error.message,
+            )
+          : error.message,
       ) as FieldError;
     }
-
-    vineErrors.shift();
-  }
+  });
 
   return schemaErrors;
 }
