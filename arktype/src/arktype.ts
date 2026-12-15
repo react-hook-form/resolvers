@@ -71,10 +71,7 @@ export function arktypeResolver<Input extends FieldValues, Context, Output>(
   } = {},
 ): Resolver<Input, Context, Input | Output> {
   return async (values: Input, _, options) => {
-    let result = schema['~standard'].validate(values);
-    if (result instanceof Promise) {
-      result = await result;
-    }
+    const result = await schema['~standard'].validate(values);
 
     if (result.issues) {
       const errors = parseErrorSchema(

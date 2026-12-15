@@ -1,3 +1,4 @@
+import { runInNewContext } from 'node:vm';
 import { renderHook } from '@testing-library/react';
 import { type } from 'arktype';
 import { Resolver, createFormControl, useForm } from 'react-hook-form';
@@ -17,6 +18,29 @@ describe('arktypeResolver', () => {
     });
 
     expect(result).toEqual({ errors: {}, values: validData });
+  });
+
+  it('blocks invalid raw values when validation returns a promise from another realm', async () => {
+    const OtherPromise: PromiseConstructor = runInNewContext('Promise');
+    const standard = schema['~standard'];
+    const resolver = arktypeResolver(
+      {
+        '~standard': {
+          ...standard,
+          validate: (input) => OtherPromise.resolve(standard.validate(input)),
+        },
+      },
+      undefined,
+      { raw: true },
+    );
+
+    const result = await resolver(invalidData, undefined, {
+      fields,
+      shouldUseNativeValidation,
+    });
+
+    expect(result.errors.email?.message).toBeTruthy();
+    expect(result.values).toEqual({});
   });
 
   it('should return a single error from arktypeResolver when validation fails', async () => {
