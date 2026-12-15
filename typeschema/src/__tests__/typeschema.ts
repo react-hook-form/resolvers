@@ -1,3 +1,4 @@
+import { runInNewContext } from 'node:vm';
 import { renderHook } from '@testing-library/react';
 import {
   Resolver,
@@ -42,6 +43,21 @@ describe('typeschemaResolver', () => {
     expect(validateSpy).toHaveBeenCalledTimes(1);
     expect(result.errors).toEqual({});
     expect(result).toMatchSnapshot();
+  });
+
+  it('returns parsed values when validation returns a promise from another realm', async () => {
+    const OtherPromise: PromiseConstructor = runInNewContext('Promise');
+    const standard = z.object({ age: z.string().transform(Number) })[
+      '~standard'
+    ];
+    const result = await typeschemaResolver({
+      '~standard': {
+        ...standard,
+        validate: (input) => OtherPromise.resolve(standard.validate(input)),
+      },
+    })({ age: '42' }, undefined, { fields: {}, shouldUseNativeValidation });
+
+    expect(result).toEqual({ values: { age: 42 }, errors: {} });
   });
 
   it('should return a single error from typeschemaResolver when validation fails', async () => {
