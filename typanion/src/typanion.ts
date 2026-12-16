@@ -44,6 +44,8 @@ export function typanionResolver<Input extends FieldValues, Context, Output>(
  * Creates a resolver for react-hook-form using Typanion schema validation
  * @param {t.StrictValidator<TFieldValues, TFieldValues>} schema - The Typanion schema to validate against
  * @param {Pick<t.ValidationState, 'coercions' | 'coercion'>} [schemaOptions] - Optional Typanion validation options
+ * @param {Object} [resolverOptions] - Optional resolver configuration
+ * @param {boolean} [resolverOptions.raw=false] - If true, returns raw values instead of coerced results
  * @returns {Resolver<t.InferType<typeof schema>>} A resolver function compatible with react-hook-form
  * @example
  * const schema = t.isObject({
@@ -58,6 +60,7 @@ export function typanionResolver<Input extends FieldValues, Context, Output>(
 export function typanionResolver<Input extends FieldValues, Context, Output>(
   schema: t.StrictValidator<Input, Input>,
   schemaOptions: Pick<t.ValidationState, 'coercions' | 'coercion'> = {},
+  resolverOptions: { raw?: boolean } = {},
 ): Resolver<Input, Context, Output | Input> {
   return (values: Input, _, options) => {
     const rawErrors: string[] = [];
@@ -86,7 +89,10 @@ export function typanionResolver<Input extends FieldValues, Context, Output>(
       options.shouldUseNativeValidation &&
         validateFieldsNatively(parsedErrors, options);
 
-      return { values: parsedValues, errors: {} };
+      return {
+        values: resolverOptions.raw ? Object.assign({}, values) : parsedValues,
+        errors: {},
+      };
     }
 
     return { values: {}, errors: toNestErrors(parsedErrors, options) };
