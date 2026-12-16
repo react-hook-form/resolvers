@@ -61,10 +61,6 @@ export function typanionResolver<Input extends FieldValues, Context, Output>(
 ): Resolver<Input, Context, Output | Input> {
   return (values: Input, _, options) => {
     const rawErrors: string[] = [];
-    // Typanion only records coercions, and each one writes into the object
-    // that was validated. Collecting them per call on a clone keeps them from
-    // piling up across validations and from leaking into react-hook-form's
-    // internal form values, which are passed in by reference.
     const coercions: t.Coercion[] | undefined = schemaOptions.coercions && [];
     const parsedValues = coercions ? structuredClone(values) : values;
     const isValid = schema(
