@@ -61,23 +61,32 @@ export function typanionResolver<Input extends FieldValues, Context, Output>(
 ): Resolver<Input, Context, Output | Input> {
   return (values: Input, _, options) => {
     const rawErrors: string[] = [];
+    const coercions: t.Coercion[] | undefined = schemaOptions.coercions && [];
+    const parsedValues = coercions ? structuredClone(values) : values;
     const isValid = schema(
-      values,
+      parsedValues,
       Object.assign(
         {},
         {
           errors: rawErrors,
         },
         schemaOptions,
+        { coercions },
       ),
     );
     const parsedErrors = parseErrors(rawErrors);
 
     if (isValid) {
+      if (coercions) {
+        for (const [, coercion] of coercions) {
+          coercion();
+        }
+      }
+
       options.shouldUseNativeValidation &&
         validateFieldsNatively(parsedErrors, options);
 
-      return { values, errors: {} };
+      return { values: parsedValues, errors: {} };
     }
 
     return { values: {}, errors: toNestErrors(parsedErrors, options) };
