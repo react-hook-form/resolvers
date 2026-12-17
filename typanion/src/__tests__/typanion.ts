@@ -72,6 +72,30 @@ describe('typanionResolver', () => {
     });
   });
 
+  it('should return a copy of the input when coercions are enabled and raw=true', async () => {
+    const coercionSchema = t.isObject({
+      age: t.isNumber(),
+      like: t.isObject({ enabled: t.isBoolean() }),
+    });
+    const input = { age: '42', like: { enabled: 'true' } } as any;
+
+    const result = await typanionResolver(
+      coercionSchema,
+      { coercions: [] },
+      { raw: true },
+    )(input, undefined, {
+      fields,
+      shouldUseNativeValidation,
+    });
+
+    expect(result).toEqual({
+      errors: {},
+      values: { age: '42', like: { enabled: 'true' } },
+    });
+    expect(result.values).not.toBe(input);
+    expect(input).toEqual({ age: '42', like: { enabled: 'true' } });
+  });
+
   /**
    * Type inference tests
    */
