@@ -13,6 +13,7 @@
 [![npm downloads](https://img.shields.io/npm/dm/@hookform/resolvers.svg?style=for-the-badge)](https://www.npmjs.com/package/@hookform/resolvers)
 [![npm](https://img.shields.io/npm/dt/@hookform/resolvers.svg?style=for-the-badge)](https://www.npmjs.com/package/@hookform/resolvers)
 [![npm](https://img.shields.io/bundlephobia/minzip/@hookform/resolvers?style=for-the-badge)](https://bundlephobia.com/result?p=@hookform/resolvers)
+[![Socket Badge](https://badge.socket.dev/npm/package/@hookform/resolvers?badgeStyle=for-the-badge)](https://socket.dev/npm/package/@hookform/resolvers)
 
 </div>
 
