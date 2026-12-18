@@ -980,6 +980,8 @@ A JSON Schema-based validator for JavaScript and TypeScript
 
 [![npm](https://img.shields.io/bundlephobia/minzip/ata-validator?style=for-the-badge)](https://bundlephobia.com/result?p=ata-validator)
 
+Input values are not mutated: validation runs against a structural copy, so schema defaults, coercions, and `removeAdditional` only affect the returned values. Untouched objects keep their references and custom prototypes, and non-cloneable values such as functions pass through unchanged.
+
 ```tsx
 import { useForm } from 'react-hook-form';
 import { ataResolver } from '@hookform/resolvers/ata-validator';
