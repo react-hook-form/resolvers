@@ -81,14 +81,19 @@ describe('ataResolver', () => {
       },
       required: ['age', 'active'],
     };
+    const input = { age: '25', active: 'true' };
 
     const result = await ataResolver(coerceSchema, { coerceTypes: true })(
-      { age: '25', active: 'true' },
+      input,
       undefined,
       { fields, shouldUseNativeValidation },
     );
 
-    expect(result.errors).toEqual({});
+    expect(result).toEqual({
+      errors: {},
+      values: { age: 25, active: true },
+    });
+    expect(input).toEqual({ age: '25', active: 'true' });
   });
 
   it('should support removeAdditional option', async () => {
@@ -100,15 +105,99 @@ describe('ataResolver', () => {
       required: ['name'],
       additionalProperties: false,
     };
+    const input = { name: 'test', extra: 'field' };
 
     const result = await ataResolver(strictSchema, {
       removeAdditional: true,
-    })({ name: 'test', extra: 'field' }, undefined, {
+    })(input, undefined, {
       fields,
       shouldUseNativeValidation,
     });
 
-    expect(result.errors).toEqual({});
+    expect(result).toEqual({
+      errors: {},
+      values: { name: 'test' },
+    });
+    expect(input).toEqual({ name: 'test', extra: 'field' });
+  });
+
+  it('should not mutate the input values object when validation applies defaults', async () => {
+    const defaultSchema = {
+      type: 'object',
+      properties: {
+        name: { type: 'string', minLength: 3 },
+        role: { type: 'string', default: 'user' },
+      },
+      required: ['name'],
+    };
+
+    const validInput = { name: 'abc' };
+    const validResult = await ataResolver(defaultSchema)(
+      validInput,
+      undefined,
+      {
+        fields,
+        shouldUseNativeValidation,
+      },
+    );
+
+    expect(validResult).toEqual({
+      errors: {},
+      values: { name: 'abc', role: 'user' },
+    });
+    expect(validInput).toEqual({ name: 'abc' });
+
+    const invalidInput = { name: 'x' };
+    const invalidResult = await ataResolver(defaultSchema)(
+      invalidInput,
+      undefined,
+      {
+        fields,
+        shouldUseNativeValidation,
+      },
+    );
+
+    expect(invalidResult.errors.name?.type).toBe('minLength');
+    expect(invalidInput).toEqual({ name: 'x' });
+
+    const noDefaultsInput = { name: 'abc' };
+    const noDefaultsResult = await ataResolver(defaultSchema, {
+      useDefaults: false,
+    })(noDefaultsInput, undefined, {
+      fields,
+      shouldUseNativeValidation,
+    });
+
+    expect(noDefaultsResult).toEqual({
+      errors: {},
+      values: { name: 'abc' },
+    });
+    expect(noDefaultsInput).toEqual({ name: 'abc' });
+  });
+
+  it('should return a copy of the input values when raw=true and defaults are applied', async () => {
+    const defaultSchema = {
+      type: 'object',
+      properties: {
+        name: { type: 'string' },
+        role: { type: 'string', default: 'user' },
+      },
+      required: ['name'],
+    };
+    const input = { name: 'abc' };
+
+    const result = await ataResolver(defaultSchema, undefined, { raw: true })(
+      input,
+      undefined,
+      { fields, shouldUseNativeValidation },
+    );
+
+    expect(result).toEqual({
+      errors: {},
+      values: { name: 'abc' },
+    });
+    expect(result.values).not.toBe(input);
+    expect(input).toEqual({ name: 'abc' });
   });
 
   it.each(

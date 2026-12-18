@@ -60,7 +60,12 @@ export const ataResolver: Resolver = (
 ) => {
   const validator = new Validator(schema, schemaOptions);
   return async (values, _, options) => {
-    const result = validator.validate(values);
+    // ata-validator mutates the object passed to `validate` in place (e.g. to
+    // apply `useDefaults`, `removeAdditional`, or `coerceTypes`). Validating a
+    // clone keeps those mutations from leaking into react-hook-form's
+    // internal form values, which are passed in by reference.
+    const parsedValues = structuredClone(values);
+    const result = validator.validate(parsedValues);
 
     if (result.valid && options.shouldUseNativeValidation) {
       validateFieldsNatively({}, options);
@@ -68,7 +73,9 @@ export const ataResolver: Resolver = (
 
     return result.valid
       ? {
-          values: resolverOptions.raw ? Object.assign({}, values) : values,
+          values: resolverOptions.raw
+            ? Object.assign({}, values)
+            : parsedValues,
           errors: {},
         }
       : {
