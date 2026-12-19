@@ -200,125 +200,66 @@ describe('ataResolver', () => {
     expect(input).toEqual({ name: 'abc' });
   });
 
-  it('should accept non-cloneable form values outside the schema', async () => {
-    const callback = () => 'ok';
-    const token = Symbol('token');
+  it('should throw DataCloneError for non-cloneable values before validation', async () => {
     const schema = {
       type: 'object',
       properties: {
         name: { type: 'string', minLength: 3 },
-        role: { type: 'string', default: 'user' },
       },
       required: ['name'],
     };
-    const input = { name: 'abc', callback, token };
+    const input = { name: 'x', callback: () => 'ok' };
 
-    const result = await ataResolver(schema)(input, undefined, {
-      fields,
-      shouldUseNativeValidation,
-    });
-
-    expect(result).toEqual({
-      errors: {},
-      values: { name: 'abc', role: 'user', callback, token },
-    });
-    expect(result.values.callback).toBe(callback);
-    expect(result.values.token).toBe(token);
-    expect(input).toEqual({ name: 'abc', callback, token });
-
-    const rawResult = await ataResolver(schema, undefined, { raw: true })(
-      input,
-      undefined,
-      { fields, shouldUseNativeValidation },
-    );
-
-    expect(rawResult).toEqual({
-      errors: {},
-      values: { name: 'abc', callback, token },
-    });
-    expect(rawResult.values).not.toBe(input);
-    expect(rawResult.values.callback).toBe(callback);
-
-    const invalidInput = { name: 'x', callback };
-    const invalidResult = await ataResolver(schema)(invalidInput, undefined, {
-      fields,
-      shouldUseNativeValidation,
-    });
-
-    expect(invalidResult.errors.name?.type).toBe('minLength');
-    expect(invalidInput).toEqual({ name: 'x', callback });
+    await expect(
+      ataResolver(schema)(input, undefined, {
+        fields,
+        shouldUseNativeValidation,
+      }),
+    ).rejects.toMatchObject({ name: 'DataCloneError' });
+    expect(input.callback()).toBe('ok');
   });
 
-  it('should preserve identity and custom prototypes when validation changes nothing', async () => {
-    class Label {
-      text: string;
-
-      constructor(text: string) {
-        this.text = text;
-      }
-
-      format() {
-        return `label:${this.text}`;
-      }
-    }
-
-    const label = new Label('abc');
-    const nested = { count: 1 };
-    const input = { name: 'abc', nested, label };
-    const schema = {
-      type: 'object',
-      properties: {
-        name: { type: 'string' },
-        nested: { type: 'object', properties: { count: { type: 'integer' } } },
-        label: { type: 'object', properties: { text: { type: 'string' } } },
-      },
-      required: ['name'],
-    };
-
-    const result = await ataResolver(schema)(input, undefined, {
-      fields,
-      shouldUseNativeValidation,
-    });
-
-    expect(result.errors).toEqual({});
-    expect(result.values).toBe(input);
-    expect(result.values.nested).toBe(nested);
-    expect(result.values.label).toBe(label);
-    expect(result.values.label).toBeInstanceOf(Label);
-    expect(result.values.label.format()).toBe('label:abc');
-  });
-
-  it('should keep untouched nested references when validation applies defaults', async () => {
-    const profile = { count: 1 };
-    const input = { name: 'abc', profile };
+  it('should return a copy and leave the input untouched', async () => {
     const schema = {
       type: 'object',
       properties: {
         name: { type: 'string' },
         role: { type: 'string', default: 'user' },
-        profile: {
+        age: { type: 'integer' },
+        nested: {
           type: 'object',
           properties: { count: { type: 'integer' } },
         },
       },
       required: ['name'],
+      additionalProperties: false,
     };
+    const nested = { count: 1 };
+    const input = { name: 'abc', age: '25', extra: 'field', nested };
 
-    const result = await ataResolver(schema)(input, undefined, {
+    const result = await ataResolver(schema, {
+      coerceTypes: true,
+      removeAdditional: true,
+    })(input, undefined, {
       fields,
       shouldUseNativeValidation,
     });
 
     expect(result).toEqual({
       errors: {},
-      values: { name: 'abc', role: 'user', profile: { count: 1 } },
+      values: { name: 'abc', role: 'user', age: 25, nested: { count: 1 } },
     });
     expect(result.values).not.toBe(input);
-    expect(result.values.profile).toBe(profile);
-    expect(input).toEqual({ name: 'abc', profile });
+    expect(result.values.nested).not.toBe(nested);
+    expect(input).toEqual({
+      name: 'abc',
+      age: '25',
+      extra: 'field',
+      nested: { count: 1 },
+    });
   });
 
-  it('should preserve custom prototypes when validation changes a class instance', async () => {
+  it('should not preserve class prototypes in returned values', async () => {
     class User {
       name: string;
 
@@ -354,11 +295,11 @@ describe('ataResolver', () => {
     });
 
     expect(result.errors).toEqual({});
-    expect(result.values.user).toBeInstanceOf(User);
-    expect(result.values.user.greet()).toBe('hi abc');
-    expect(result.values.user).toEqual(
-      expect.objectContaining({ name: 'abc', role: 'member' }),
-    );
+    expect(result.values.user).not.toBeInstanceOf(User);
+    expect(Object.getPrototypeOf(result.values.user)).toBe(Object.prototype);
+    expect(result.values.user).toEqual({ name: 'abc', role: 'member' });
+    expect(user).toBeInstanceOf(User);
+    expect(user.greet()).toBe('hi abc');
     expect(user).not.toHaveProperty('role');
   });
 
