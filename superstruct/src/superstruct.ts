@@ -3,7 +3,7 @@ import { FieldError, FieldValues, Resolver } from 'react-hook-form';
 import { Infer, Struct, StructError, validate } from 'superstruct';
 
 function parseErrorSchema(error: StructError) {
-  const errors: Record<string, FieldError> = {};
+  const errors: Record<string, FieldError> = Object.create(null);
 
   for (const failure of error.failures()) {
     const path = failure.path.join('.');
