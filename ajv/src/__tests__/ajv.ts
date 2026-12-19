@@ -1,4 +1,4 @@
-import { JSONSchemaType } from 'ajv';
+import Ajv, { JSONSchemaType } from 'ajv';
 import { ajvResolver } from '..';
 import {
   fields,
@@ -224,6 +224,39 @@ describe('ajvResolver', () => {
       values: { user: { name: 'Camilo', lastName: 'A random lastName' } },
       errors: {},
     });
+  });
+
+  it('compiles the schema once and reuses it for the next validations', async () => {
+    const compile = vi.spyOn(Ajv.prototype, 'compile');
+    const resolver = ajvResolver(schema);
+
+    await resolver(validData, undefined, { fields, shouldUseNativeValidation });
+    const callsAfterFirstValidation = compile.mock.calls.length;
+    await resolver(invalidData, undefined, {
+      fields,
+      shouldUseNativeValidation,
+    });
+
+    expect(callsAfterFirstValidation).toBeGreaterThan(0);
+    expect(compile).toHaveBeenCalledTimes(callsAfterFirstValidation);
+    compile.mockRestore();
+  });
+
+  it('keeps the errors of each validation apart when they run at the same time', async () => {
+    const resolver = ajvResolver(schema);
+
+    const [invalid, valid] = await Promise.all([
+      resolver(invalidData, undefined, { fields, shouldUseNativeValidation }),
+      resolver(validData, undefined, { fields, shouldUseNativeValidation }),
+    ]);
+
+    expect(invalid).toEqual(
+      await ajvResolver(schema)(invalidData, undefined, {
+        fields,
+        shouldUseNativeValidation,
+      }),
+    );
+    expect(valid).toEqual({ values: validData, errors: {} });
   });
 });
 

@@ -88,29 +88,38 @@ const parseErrorSchema = (
  *   resolver: ajvResolver(schema)
  * });
  */
-export const ajvResolver: Resolver =
-  (schema, schemaOptions, resolverOptions = {}) =>
-  async (values, _, options) => {
-    const ajv = new Ajv(
-      Object.assign(
-        {},
-        {
-          allErrors: true,
-          validateSchema: true,
-        },
-        schemaOptions,
-      ),
-    );
+export const ajvResolver: Resolver = (
+  schema,
+  schemaOptions,
+  resolverOptions = {},
+) => {
+  // Compiling is the expensive part of Ajv, so do it once, on the first
+  // validation, instead of on every call of the resolver.
+  let validate: ReturnType<Ajv['compile']> | undefined;
 
-    ajvErrors(ajv);
-    addFormats(ajv);
+  return async (values, _, options) => {
+    if (!validate) {
+      const ajv = new Ajv(
+        Object.assign(
+          {},
+          {
+            allErrors: true,
+            validateSchema: true,
+          },
+          schemaOptions,
+        ),
+      );
 
-    const validate = ajv.compile(
-      Object.assign(
-        { $async: resolverOptions && resolverOptions.mode === 'async' },
-        schema,
-      ),
-    );
+      ajvErrors(ajv);
+      addFormats(ajv);
+
+      validate = ajv.compile(
+        Object.assign(
+          { $async: resolverOptions && resolverOptions.mode === 'async' },
+          schema,
+        ),
+      );
+    }
 
     // Ajv mutates the object passed to `validate` in place (e.g. to apply
     // `useDefaults`, `removeAdditional`, or `coerceTypes`). Validating a
@@ -120,8 +129,11 @@ export const ajvResolver: Resolver =
     let valid;
     let errors;
     try {
-      valid = await validate(parsedValues);
+      const result = validate(parsedValues);
+      // `validate` is shared between calls: read its errors before awaiting,
+      // so another validation can't replace them in the meantime.
       errors = validate.errors;
+      valid = await result;
     } catch (error) {
       if (!(error instanceof ValidationError)) {
         throw error;
@@ -147,3 +159,4 @@ export const ajvResolver: Resolver =
           ),
         };
   };
+};
