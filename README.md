@@ -980,7 +980,7 @@ A JSON Schema-based validator for JavaScript and TypeScript
 
 [![npm](https://img.shields.io/bundlephobia/minzip/ata-validator?style=for-the-badge)](https://bundlephobia.com/result?p=ata-validator)
 
-Input values are validated on a `structuredClone`, so they must be structured-clone-compatible: schema defaults, coercions, and `removeAdditional` only affect the returned values, which are a copy (object identities and class prototypes are not preserved), and non-cloneable values such as functions throw a `DataCloneError` before validation.
+Input values are validated on a `structuredClone`, so they must be structured-clone-compatible: non-cloneable values such as functions throw a `DataCloneError` before validation. In the default mode the returned values are a copy that carries schema defaults, coercions, and `removeAdditional` changes, so object identities and class prototypes are not preserved; with `raw: true`, the returned values are a shallow copy of the untouched submitted values.
 
 ```tsx
 import { useForm } from 'react-hook-form';
