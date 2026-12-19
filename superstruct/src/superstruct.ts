@@ -3,7 +3,11 @@ import { FieldError, FieldValues, Resolver } from 'react-hook-form';
 import { Infer, Struct, StructError, validate } from 'superstruct';
 
 function parseErrorSchema(error: StructError) {
-  const errors: Record<string, FieldError> = {};
+  // A null-prototype object avoids false-positive hits from inherited
+  // members (e.g. `toString`, `hasOwnProperty`) when a field is named after
+  // one of them — a plain `{}` would make `!errors[path]` truthy-skip those
+  // paths and silently drop their errors.
+  const errors: Record<string, FieldError> = Object.create(null);
 
   for (const failure of error.failures()) {
     const path = failure.path.join('.');
