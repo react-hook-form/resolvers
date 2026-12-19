@@ -3,14 +3,19 @@ import { FieldError, FieldValues, Resolver } from 'react-hook-form';
 import { Infer, Struct, StructError, validate } from 'superstruct';
 
 function parseErrorSchema(error: StructError) {
-  return error.failures().reduce<Record<string, FieldError>>(
-    (previous, error) =>
-      (previous[error.path.join('.')] = {
-        message: error.message,
-        type: error.type,
-      }) && previous,
-    {},
-  );
+  const errors: Record<string, FieldError> = {};
+
+  for (const failure of error.failures()) {
+    const path = failure.path.join('.');
+
+    // Keep the first failure of a field, like Superstruct's own error
+    // message and the other resolvers do.
+    if (!errors[path]) {
+      errors[path] = { message: failure.message, type: failure.type };
+    }
+  }
+
+  return errors;
 }
 
 // This is required to correctly type the input of the returned function when coerce is true
