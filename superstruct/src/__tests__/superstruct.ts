@@ -39,6 +39,21 @@ describe('superstructResolver', () => {
     expect(result).toMatchSnapshot();
   });
 
+  it('should return the first failure of a field when several rules fail', async () => {
+    const result = await superstructResolver(
+      s.object({
+        username: s.pattern(s.size(s.string(), 5, 10), /^[a-z]+$/),
+      }),
+    )({ username: 'AB' }, undefined, {
+      fields,
+      shouldUseNativeValidation,
+    });
+
+    expect(result.errors.username?.message).toBe(
+      'Expected a string with a length between `5` and `10` but received one with a length of `2`',
+    );
+  });
+
   it('should return values from superstructResolver when validation pass & raw=true', async () => {
     const result = await superstructResolver(schema, undefined, { raw: true })(
       validData,
