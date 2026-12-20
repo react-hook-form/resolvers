@@ -346,6 +346,49 @@ test('ensures consistent ordering when a field array has a root error and an err
   });
 });
 
+test('keeps nested field errors when an object-level error is reported after them', () => {
+  const options = {
+    fields: {
+      user: {
+        name: { name: 'user.name', ref: { name: 'user.name' } },
+        age: { name: 'user.age', ref: { name: 'user.age' } },
+      },
+    } as any as Record<InternalFieldName, Field['_f']>,
+    names: ['user.name', 'user.age'],
+    shouldUseNativeValidation: false,
+  };
+  const nameError = { type: 'required', message: 'name is required' };
+  const ageError = { type: 'required', message: 'age is required' };
+  const userError = { type: 'custom', message: 'user is invalid' };
+
+  const childrenFirst = toNestErrors(
+    {
+      'user.name': { ...nameError },
+      'user.age': { ...ageError },
+      user: { ...userError },
+    },
+    options,
+  );
+  const parentFirst = toNestErrors(
+    {
+      user: { ...userError },
+      'user.name': { ...nameError },
+      'user.age': { ...ageError },
+    },
+    options,
+  );
+
+  expect(childrenFirst).toEqual({
+    user: {
+      ...userError,
+      ref: undefined,
+      name: { ...nameError, ref: { name: 'user.name' } },
+      age: { ...ageError, ref: { name: 'user.age' } },
+    },
+  });
+  expect(childrenFirst).toEqual(parentFirst);
+});
+
 test('does not throw SyntaxError for field names containing regex metacharacters', () => {
   expect(() =>
     toNestErrors(

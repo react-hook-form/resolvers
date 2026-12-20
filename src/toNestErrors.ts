@@ -34,7 +34,9 @@ export const toNestErrors = <TFieldValues extends FieldValues>(
       set(fieldArrayErrors, 'root', error);
       set(fieldErrors, path, fieldArrayErrors);
     } else {
-      set(fieldErrors, path, error);
+      // Keep nested field errors already set under this path, so the result
+      // doesn't depend on whether the object error comes before or after them.
+      set(fieldErrors, path, Object.assign({}, get(fieldErrors, path), error));
     }
   }
 
