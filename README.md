@@ -981,7 +981,7 @@ A JSON Schema-based validator for JavaScript and TypeScript
 
 [![npm](https://img.shields.io/bundlephobia/minzip/ata-validator?style=for-the-badge)](https://bundlephobia.com/result?p=ata-validator)
 
-Input values are not mutated: validation runs on a structural copy, so schema defaults, coercions, and `removeAdditional` only affect the returned values. Untouched values keep their references and prototypes; changed objects keep their prototype and own enumerable properties, and non-cloneable values such as functions and symbols do not throw. Private fields and non-enumerable state are not copied onto a changed instance, and with `raw: true` the returned values are a shallow copy of the untouched submitted values.
+Plain objects and arrays are not mutated: validation runs on a structural copy, so schema defaults, coercions, and `removeAdditional` only affect the returned values. Untouched values keep their references and prototypes; changed plain objects and arrays keep their prototype and own enumerable properties. Class instances and built-ins (`Date`, `Map`, `Set`, `Error`, `Blob`, etc.) are passed through by reference, so schema preprocessing inside them is not isolated, while non-cloneable values such as functions and symbols do not throw. Own enumerable getters are read at most once when copying, and with `raw: true` the returned values are a shallow copy of the untouched submitted values.
 
 ```tsx
 import { useForm } from 'react-hook-form';

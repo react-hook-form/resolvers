@@ -55,17 +55,27 @@ const parseErrorSchema = (
 
 // ata-validator rewrites the object passed to `validate` in place (for
 // `useDefaults`, `removeAdditional`, or `coerceTypes`), and react-hook-form
-// passes its internal form values by reference. Validate a structural copy so
-// non-cloneable fields pass through and untouched references and prototypes
-// survive, then return the original for every unchanged subtree.
+// passes its internal form values by reference. Validate a structural copy of
+// plain objects and arrays so non-cloneable fields pass through and untouched
+// references and prototypes survive, then return the original for every
+// unchanged subtree. Other objects (class instances, built-ins) are passed
+// through by reference, so their prototypes and internal slots stay intact.
 class CloneState {
   clones = new WeakMap<object, unknown>();
   originals = new WeakMap<object, object>();
-  snapshots = new WeakMap<object, Map<PropertyKey, unknown>>();
+  snapshots = new WeakMap<object, Map<PropertyKey, SnapshotEntry>>();
   changed = new WeakMap<object, boolean>();
   checking = new Set<object>();
   built = new WeakMap<object, unknown>();
 }
+
+type SnapshotEntry =
+  | { kind: 'value'; value: unknown }
+  | {
+      kind: 'accessor';
+      get?: () => unknown;
+      set?: (value: unknown) => void;
+    };
 
 const setOwn = (
   object: object,
@@ -80,21 +90,15 @@ const setOwn = (
     configurable: true,
   });
 
-const BOXED_TAGS = new Set([
-  '[object String]',
-  '[object Number]',
-  '[object Boolean]',
-  '[object BigInt]',
-  '[object Symbol]',
-]);
+const isPlainObject = (value: object) => {
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+};
 
-const isIndexKey = (key: PropertyKey) =>
-  typeof key === 'string' && /^(0|[1-9]\d*)$/.test(key);
-
-const isObject = (value: unknown): value is Record<PropertyKey, unknown> =>
-  value !== null && typeof value === 'object';
-
-const tagOf = (value: object) => Object.prototype.toString.call(value);
+const isStructural = (value: unknown): value is object =>
+  value !== null &&
+  typeof value === 'object' &&
+  (Array.isArray(value) || isPlainObject(value));
 
 const ownEnumerableKeys = (value: object): PropertyKey[] => {
   const keys: PropertyKey[] = Object.keys(value);
@@ -106,209 +110,97 @@ const ownEnumerableKeys = (value: object): PropertyKey[] => {
   return keys;
 };
 
-const boxedSkip = (value: object, tag: string) => {
-  if (tag === '[object String]') {
-    const length = (value as { length: number }).length;
-    return (key: PropertyKey) => isIndexKey(key) && Number(key) < length;
+const createShell = (source: object): object => {
+  if (!Array.isArray(source)) {
+    return Object.create(Object.getPrototypeOf(source)) as object;
   }
-  return undefined;
-};
-
-const boxedValue = (value: object) =>
-  (value as { valueOf(): unknown }).valueOf();
-
-const cloneBoxed = (value: object, tag: string) => {
-  const primitive = boxedValue(value);
-  switch (tag) {
-    case '[object String]':
-      return new String(primitive);
-    case '[object Number]':
-      return new Number(primitive);
-    case '[object Boolean]':
-      return new Boolean(primitive);
-    default:
-      return Object(primitive);
-  }
-};
-
-const cloneBlob = (value: Blob) => {
-  if (tagOf(value) === '[object File]' && typeof File !== 'undefined') {
-    const file = value as File;
-    return new File([value], file.name, {
-      type: file.type,
-      lastModified: file.lastModified,
-    });
-  }
-  return value.slice(0, value.size, value.type);
-};
-
-const createShell = (source: object, tag: string): object => {
-  let clone: object;
-  if (tag === '[object Array]') {
-    clone = new Array<unknown>((source as unknown[]).length);
-  } else if (tag === '[object Date]') {
-    clone = new Date(Date.prototype.getTime.call(source));
-  } else if (tag === '[object RegExp]') {
-    const value = source as RegExp;
-    const copy = new RegExp(value.source, value.flags);
-    copy.lastIndex = value.lastIndex;
-    clone = copy;
-  } else if (tag === '[object Error]') {
-    const message = (source as Error).message;
-    clone = new Error(typeof message === 'string' ? message : undefined);
-  } else if (tag === '[object Map]') {
-    clone = new Map(source as unknown as Map<unknown, unknown>);
-  } else if (tag === '[object Set]') {
-    clone = new Set(source as unknown as Set<unknown>);
-  } else if (BOXED_TAGS.has(tag)) {
-    clone = cloneBoxed(source, tag);
-  } else if (tag === '[object Blob]' || tag === '[object File]') {
-    clone = cloneBlob(source as Blob);
-  } else {
-    clone = Object.create(Object.getPrototypeOf(source)) as object;
-  }
-  const proto = Object.getPrototypeOf(source);
-  if (Object.getPrototypeOf(clone) !== proto) {
-    Object.setPrototypeOf(clone, proto);
+  const clone = new Array<unknown>(source.length);
+  const prototype = Object.getPrototypeOf(source);
+  if (prototype !== Array.prototype) {
+    Object.setPrototypeOf(clone, prototype);
   }
   return clone;
 };
 
-const cloneProps = (
-  source: object,
-  target: object,
-  state: CloneState,
-  error: boolean,
-) => {
-  if (error) {
-    for (const key of Reflect.ownKeys(target)) {
-      delete (target as Record<PropertyKey, unknown>)[key];
-    }
-  }
-  const skip = error ? undefined : boxedSkip(source, tagOf(source));
-  const snapshot = new Map<PropertyKey, unknown>();
-  const keys = error ? Reflect.ownKeys(source) : ownEnumerableKeys(source);
-  for (const key of keys) {
-    if (skip?.(key)) {
+const cloneProps = (source: object, target: object, state: CloneState) => {
+  const snapshot = new Map<PropertyKey, SnapshotEntry>();
+  for (const key of ownEnumerableKeys(source)) {
+    const descriptor = Object.getOwnPropertyDescriptor(source, key);
+    if (descriptor && 'value' in descriptor) {
+      snapshot.set(key, { kind: 'value', value: descriptor.value });
+      setOwn(target, key, cloneValues(descriptor.value, state));
       continue;
     }
-    let value: unknown;
-    let enumerable = true;
-    if (error) {
-      const descriptor = Object.getOwnPropertyDescriptor(source, key);
-      if (!descriptor) {
-        continue;
-      }
-      enumerable = descriptor.enumerable ?? true;
-      value =
-        'value' in descriptor
-          ? descriptor.value
-          : (source as Record<PropertyKey, unknown>)[key];
-    } else {
-      value = (source as Record<PropertyKey, unknown>)[key];
+    try {
+      const value = (source as Record<PropertyKey, unknown>)[key];
+      snapshot.set(key, { kind: 'value', value });
+      setOwn(target, key, cloneValues(value, state));
+    } catch {
+      // Keep a throwing getter on the copy instead of reading it during
+      // cloning, so fields outside the schema still validate.
+      Object.defineProperty(target, key, {
+        get: descriptor?.get,
+        set: descriptor?.set,
+        enumerable: true,
+        configurable: true,
+      });
+      snapshot.set(key, {
+        kind: 'accessor',
+        get: descriptor?.get,
+        set: descriptor?.set,
+      });
     }
-    snapshot.set(key, value);
-    setOwn(target, key, cloneValues(value, state), enumerable);
   }
   state.snapshots.set(target, snapshot);
 };
 
 const cloneValues = <T>(value: T, state: CloneState): T => {
-  if (!isObject(value)) {
+  if (!isStructural(value)) {
     return value;
   }
   if (state.clones.has(value)) {
     return state.clones.get(value) as T;
   }
-  const tag = tagOf(value);
-  const clone = createShell(value, tag);
+  const clone = createShell(value);
   state.clones.set(value, clone);
   state.originals.set(clone, value);
-  cloneProps(value, clone, state, tag === '[object Error]');
+  cloneProps(value, clone, state);
   return clone as T;
-};
-
-const sameIntrinsic = (
-  original: object,
-  cloned: object,
-  tag: string,
-): boolean => {
-  if (tag === '[object Array]') {
-    return (original as unknown[]).length === (cloned as unknown[]).length;
-  }
-  if (tag === '[object Date]') {
-    return Object.is(
-      Date.prototype.getTime.call(original),
-      Date.prototype.getTime.call(cloned),
-    );
-  }
-  if (tag === '[object RegExp]') {
-    const left = original as RegExp;
-    const right = cloned as RegExp;
-    return (
-      left.source === right.source &&
-      left.flags === right.flags &&
-      Object.is(left.lastIndex, right.lastIndex)
-    );
-  }
-  if (tag === '[object Map]') {
-    const left = original as Map<unknown, unknown>;
-    const right = cloned as Map<unknown, unknown>;
-    return left.size === right.size;
-  }
-  if (tag === '[object Set]') {
-    const left = original as Set<unknown>;
-    const right = cloned as Set<unknown>;
-    return left.size === right.size;
-  }
-  if (BOXED_TAGS.has(tag)) {
-    return Object.is(boxedValue(original), boxedValue(cloned));
-  }
-  if (tag === '[object Blob]' || tag === '[object File]') {
-    const left = original as Blob;
-    const right = cloned as Blob;
-    if (left.size !== right.size || left.type !== right.type) {
-      return false;
-    }
-    if (tag === '[object File]') {
-      const a = original as File;
-      const b = cloned as File;
-      return a.name === b.name && Object.is(a.lastModified, b.lastModified);
-    }
-    return true;
-  }
-  return true;
 };
 
 const propsChanged = (
   cloned: object,
+  snapshot: Map<PropertyKey, SnapshotEntry>,
   state: CloneState,
-  error: boolean,
-  skip?: (key: PropertyKey) => boolean,
 ): boolean => {
-  const snapshot = state.snapshots.get(cloned);
-  if (!snapshot) {
+  const keys = ownEnumerableKeys(cloned);
+  if (keys.length !== snapshot.size) {
     return true;
   }
-  const keys = error ? Reflect.ownKeys(cloned) : ownEnumerableKeys(cloned);
-  let seen = 0;
   for (const key of keys) {
-    if (skip?.(key)) {
+    const entry = snapshot.get(key);
+    const current = Object.getOwnPropertyDescriptor(cloned, key);
+    if (!entry || !current) {
+      return true;
+    }
+    if (entry.kind === 'accessor') {
+      if (
+        'value' in current ||
+        current.get !== entry.get ||
+        current.set !== entry.set
+      ) {
+        return true;
+      }
       continue;
     }
-    seen += 1;
     if (
-      !snapshot.has(key) ||
-      hasChanges(
-        snapshot.get(key),
-        (cloned as Record<PropertyKey, unknown>)[key],
-        state,
-      )
+      !('value' in current) ||
+      hasChanges(entry.value, current.value, state)
     ) {
       return true;
     }
   }
-  return seen !== snapshot.size;
+  return false;
 };
 
 const hasChanges = (
@@ -319,7 +211,7 @@ const hasChanges = (
   if (Object.is(original, cloned)) {
     return false;
   }
-  if (!isObject(original) || !isObject(cloned)) {
+  if (!isStructural(original) || !isStructural(cloned)) {
     return true;
   }
   if (state.originals.get(cloned) !== original) {
@@ -332,17 +224,15 @@ const hasChanges = (
   if (state.checking.has(cloned)) {
     return false;
   }
+  const snapshot = state.snapshots.get(cloned);
+  if (!snapshot) {
+    return true;
+  }
   state.checking.add(cloned);
-  const tag = tagOf(original);
-  const error = tag === '[object Error]';
   const changed =
-    !sameIntrinsic(original, cloned, tag) ||
-    propsChanged(
-      cloned,
-      state,
-      error,
-      error ? undefined : boxedSkip(original, tag),
-    );
+    (Array.isArray(original) &&
+      original.length !== (cloned as unknown[]).length) ||
+    propsChanged(cloned, snapshot, state);
   state.checking.delete(cloned);
   if (changed) {
     state.changed.set(cloned, true);
@@ -350,47 +240,38 @@ const hasChanges = (
   return changed;
 };
 
-const buildProps = (
-  cloned: object,
-  target: object,
-  state: CloneState,
-  error: boolean,
-) => {
+const buildProps = (cloned: object, target: object, state: CloneState) => {
   const snapshot = state.snapshots.get(cloned);
   if (!snapshot) {
     return;
   }
-  if (error) {
-    for (const key of Reflect.ownKeys(target)) {
-      delete (target as Record<PropertyKey, unknown>)[key];
-    }
-  }
-  const skip = error ? undefined : boxedSkip(cloned, tagOf(cloned));
-  const keys = error ? Reflect.ownKeys(cloned) : ownEnumerableKeys(cloned);
-  for (const key of keys) {
-    if (skip?.(key)) {
+  for (const key of ownEnumerableKeys(cloned)) {
+    const descriptor = Object.getOwnPropertyDescriptor(cloned, key);
+    if (!descriptor) {
       continue;
     }
-    const clonedValue = (cloned as Record<PropertyKey, unknown>)[key];
-    const value = snapshot.has(key)
-      ? buildResult(snapshot.get(key), clonedValue, state)
-      : clonedValue;
-    const descriptor = error
-      ? Object.getOwnPropertyDescriptor(cloned, key)
-      : undefined;
-    setOwn(target, key, value, descriptor?.enumerable ?? true);
+    const entry = snapshot.get(key);
+    if (!('value' in descriptor)) {
+      Object.defineProperty(target, key, {
+        get: descriptor.get,
+        set: descriptor.set,
+        enumerable: true,
+        configurable: true,
+      });
+      continue;
+    }
+    const value =
+      entry?.kind === 'value'
+        ? buildResult(entry.value, descriptor.value, state)
+        : descriptor.value;
+    setOwn(target, key, value);
   }
 };
 
-const buildPair = (
-  original: object,
-  cloned: object,
-  state: CloneState,
-): object => {
-  const tag = tagOf(original);
-  const result = createShell(cloned, tag);
+const buildPair = (cloned: object, state: CloneState): object => {
+  const result = createShell(cloned);
   state.built.set(cloned, result);
-  buildProps(cloned, result, state, tag === '[object Error]');
+  buildProps(cloned, result, state);
   return result;
 };
 
@@ -402,7 +283,7 @@ const buildResult = (
   if (Object.is(original, cloned)) {
     return original;
   }
-  if (!isObject(original) || !isObject(cloned)) {
+  if (!isStructural(original) || !isStructural(cloned)) {
     return cloned;
   }
   if (state.originals.get(cloned) !== original) {
@@ -414,7 +295,7 @@ const buildResult = (
   if (state.built.has(cloned)) {
     return state.built.get(cloned);
   }
-  return buildPair(original, cloned, state);
+  return buildPair(cloned, state);
 };
 
 export const ataResolver: Resolver = (

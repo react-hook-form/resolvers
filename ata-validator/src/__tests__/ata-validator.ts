@@ -392,7 +392,7 @@ describe('ataResolver', () => {
     expect(hasOwn(input, 'role')).toBe(false);
   });
 
-  it('should keep custom prototype when validation changes a class instance', async () => {
+  it('should pass class instances through by reference', async () => {
     class User {
       name: string;
 
@@ -405,8 +405,35 @@ describe('ataResolver', () => {
       }
     }
 
+    class PrivateUser {
+      #name: string;
+
+      constructor(name: string) {
+        this.#name = name;
+      }
+
+      get name() {
+        return this.#name;
+      }
+    }
+
+    class Vault {
+      #role = 'none';
+      name = 'abc';
+
+      get role() {
+        return this.#role;
+      }
+
+      set role(value: string) {
+        this.#role = value;
+      }
+    }
+
     const user = new User('abc');
-    const userSchema = {
+    const privateUser = new PrivateUser('abc');
+    const vault = new Vault();
+    const schema = {
       type: 'object',
       properties: {
         user: {
@@ -417,30 +444,69 @@ describe('ataResolver', () => {
           },
           required: ['name'],
         },
+        privateUser: {
+          type: 'object',
+          properties: { name: { type: 'string', minLength: 3 } },
+        },
+        vault: {
+          type: 'object',
+          properties: {
+            name: { type: 'string' },
+            role: { type: 'string', default: 'user' },
+          },
+          required: ['name'],
+        },
       },
-      required: ['user'],
+      required: ['user', 'privateUser', 'vault'],
     };
 
-    const input: FieldValues = { user };
-    const result = await ataResolver(userSchema)(input, undefined, {
+    const input: FieldValues = { user, privateUser, vault };
+    const result = await ataResolver(schema)(input, undefined, {
       fields,
       shouldUseNativeValidation,
     });
 
-    expect(result.errors.user).toBeUndefined();
-    expect(result.values.user).not.toBe(user);
+    expect(result.errors).toEqual({});
+    expect(result.values.user).toBe(user);
     expect(result.values.user).toBeInstanceOf(User);
     expect(result.values.user.greet()).toBe('hi abc');
     expect(result.values.user.role).toBe('member');
-    expect(hasOwn(user, 'role')).toBe(false);
+    expect(hasOwn(user, 'role')).toBe(true);
+    expect(result.values.privateUser).toBe(privateUser);
+    expect(result.values.privateUser.name).toBe('abc');
+    expect(result.values.vault).toBe(vault);
+    expect(result.values.vault.role).toBe('user');
+    expect(hasOwn(vault, 'role')).toBe(false);
   });
 
-  it('should isolate built-in values from nested preprocessing', async () => {
+  it('should pass built-in and tagged values through by reference', async () => {
+    class Tagged {
+      name: string;
+
+      constructor() {
+        this.name = 'a';
+      }
+
+      get [Symbol.toStringTag]() {
+        return 'Tagged';
+      }
+
+      greet() {
+        return 'hi';
+      }
+    }
+
     const date = new Date('2020-01-01T00:00:00Z');
     const regexp = /abc/gi;
     const error = new Error('boom');
     const boxed = Object.assign(new String('abc'), { flag: true });
-    const builtinSchema = {
+    const map = Object.assign(new Map<string, number>(), {
+      name: 'a',
+      extra: 1,
+    });
+    const set = Object.assign(new Set<string>(['a']), { age: '25' });
+    const tagged = new Tagged();
+    const schema = {
       type: 'object',
       properties: {
         date: {
@@ -459,60 +525,6 @@ describe('ataResolver', () => {
           type: 'object',
           properties: { label: { type: 'string', default: 'x' } },
         },
-      },
-      required: ['date', 'regexp', 'error', 'boxed'],
-    };
-
-    const input: FieldValues = { date, regexp, error, boxed };
-    const result = await ataResolver(builtinSchema)(input, undefined, {
-      fields,
-      shouldUseNativeValidation,
-    });
-
-    expect(result.errors).toEqual({});
-    expect(hasOwn(date, 'label')).toBe(false);
-    expect(result.values.date).toBeInstanceOf(Date);
-    expect(result.values.date.getTime()).toBe(date.getTime());
-    expect(result.values.date.label).toBe('d');
-    expect(hasOwn(regexp, 'tag')).toBe(false);
-    expect(result.values.regexp).toBeInstanceOf(RegExp);
-    expect(result.values.regexp.tag).toBe('t');
-    expect(hasOwn(error, 'field')).toBe(false);
-    expect(result.values.error).toBeInstanceOf(Error);
-    expect(result.values.error.message).toBe('boom');
-    expect(result.values.error.field).toBe('f');
-    expect(hasOwn(boxed, 'label')).toBe(false);
-    expect(result.values.boxed).toBeInstanceOf(String);
-    expect(result.values.boxed.flag).toBe(true);
-    expect(result.values.boxed.label).toBe('x');
-  });
-
-  it('should isolate Map, Set and tagged class instances from nested preprocessing', async () => {
-    class Tagged {
-      name: string;
-
-      constructor() {
-        this.name = 'a';
-      }
-
-      get [Symbol.toStringTag]() {
-        return 'Tagged';
-      }
-
-      greet() {
-        return 'hi';
-      }
-    }
-
-    const map = Object.assign(new Map<string, number>(), {
-      name: 'a',
-      extra: 1,
-    });
-    const set = Object.assign(new Set<string>(['a']), { age: '25' });
-    const tagged = new Tagged();
-    const collectionSchema = {
-      type: 'object',
-      properties: {
         map: {
           type: 'object',
           properties: { name: { type: 'string' } },
@@ -530,11 +542,11 @@ describe('ataResolver', () => {
           },
         },
       },
-      required: ['map', 'set', 'tagged'],
+      required: ['date', 'regexp', 'error', 'boxed', 'map', 'set', 'tagged'],
     };
 
-    const input: FieldValues = { map, set, tagged };
-    const result = await ataResolver(collectionSchema, {
+    const input: FieldValues = { date, regexp, error, boxed, map, set, tagged };
+    const result = await ataResolver(schema, {
       coerceTypes: true,
       removeAdditional: true,
     })(input, undefined, {
@@ -543,17 +555,417 @@ describe('ataResolver', () => {
     });
 
     expect(result.errors).toEqual({});
-    expect(map.extra).toBe(1);
-    expect(result.values.map.extra).toBeUndefined();
-    expect(result.values.map.name).toBe('a');
+    expect(result.values.date).toBe(date);
+    expect(result.values.date).toBeInstanceOf(Date);
+    expect(result.values.date.getTime()).toBe(date.getTime());
+    expect(result.values.date.label).toBe('d');
+    expect(hasOwn(date, 'label')).toBe(true);
+    expect(result.values.regexp).toBe(regexp);
+    expect(result.values.regexp).toBeInstanceOf(RegExp);
+    expect(result.values.regexp.tag).toBe('t');
+    expect(hasOwn(regexp, 'tag')).toBe(true);
+    expect(result.values.error).toBe(error);
+    expect(result.values.error).toBeInstanceOf(Error);
+    expect(result.values.error.message).toBe('boom');
+    expect(result.values.error.field).toBe('f');
+    expect(hasOwn(error, 'field')).toBe(true);
+    expect(result.values.boxed).toBe(boxed);
+    expect(result.values.boxed).toBeInstanceOf(String);
+    expect(result.values.boxed.flag).toBe(true);
+    expect(result.values.boxed.label).toBe('x');
+    expect(hasOwn(boxed, 'label')).toBe(true);
+    expect(result.values.map).toBe(map);
     expect(result.values.map).toBeInstanceOf(Map);
-    expect(set.age).toBe('25');
-    expect(result.values.set.age).toBe(25);
+    expect(result.values.map.name).toBe('a');
+    expect(hasOwn(map, 'extra')).toBe(false);
+    expect(result.values.set).toBe(set);
     expect(result.values.set).toBeInstanceOf(Set);
-    expect(hasOwn(tagged, 'role')).toBe(false);
+    expect(result.values.set.age).toBe(25);
+    expect(set.age).toBe(25);
+    expect(result.values.tagged).toBe(tagged);
     expect(result.values.tagged).toBeInstanceOf(Tagged);
     expect(result.values.tagged.greet()).toBe('hi');
     expect(result.values.tagged.role).toBe('user');
+    expect(hasOwn(tagged, 'role')).toBe(true);
+  });
+
+  it('should keep exotic built-ins functional when passed through', async () => {
+    const bytes = new Uint8Array([1, 2]);
+    const url = new URL('https://example.com/a');
+    const params = new URLSearchParams('a=1');
+    const buffer = new ArrayBuffer(4);
+    const view = new DataView(buffer);
+    view.setInt8(0, 7);
+    const domError = new DOMException('bad', 'Error');
+    const weakMap = new WeakMap<object, number>();
+    weakMap.set(bytes, 5);
+    const promise = Promise.resolve('ok');
+    const schema = {
+      type: 'object',
+      properties: {
+        bytes: {
+          type: 'object',
+          properties: { label: { type: 'string', default: 'b' } },
+        },
+        url: {
+          type: 'object',
+          properties: { label: { type: 'string', default: 'u' } },
+        },
+        params: {
+          type: 'object',
+          properties: { label: { type: 'string', default: 'p' } },
+        },
+        buffer: {
+          type: 'object',
+          properties: { label: { type: 'string', default: 'a' } },
+        },
+        view: {
+          type: 'object',
+          properties: { label: { type: 'string', default: 'v' } },
+        },
+        domError: {
+          type: 'object',
+          properties: { label: { type: 'string', default: 'e' } },
+        },
+      },
+      required: ['bytes', 'url', 'params', 'buffer', 'view', 'domError'],
+    };
+
+    const input: FieldValues = {
+      bytes,
+      url,
+      params,
+      buffer,
+      view,
+      domError,
+      weakMap,
+      promise,
+    };
+    const result = await ataResolver(schema)(input, undefined, {
+      fields,
+      shouldUseNativeValidation,
+    });
+
+    expect(result.errors).toEqual({});
+    expect(result.values.bytes).toBe(bytes);
+    expect(result.values.bytes.length).toBe(2);
+    expect(result.values.bytes.byteLength).toBe(2);
+    expect(result.values.bytes[0]).toBe(1);
+    expect(result.values.bytes.label).toBe('b');
+    expect(result.values.url).toBe(url);
+    expect(result.values.url.href).toBe('https://example.com/a');
+    expect(result.values.url.label).toBe('u');
+    expect(result.values.params).toBe(params);
+    expect(result.values.params.size).toBe(1);
+    expect(result.values.params.label).toBe('p');
+    expect(result.values.buffer).toBe(buffer);
+    expect(result.values.buffer.byteLength).toBe(4);
+    expect(result.values.buffer.label).toBe('a');
+    expect(result.values.view).toBe(view);
+    expect(result.values.view.getInt8(0)).toBe(7);
+    expect(result.values.view.label).toBe('v');
+    expect(result.values.domError).toBe(domError);
+    expect(result.values.domError.message).toBe('bad');
+    expect(result.values.domError.label).toBe('e');
+    expect(result.values.weakMap).toBe(weakMap);
+    expect(result.values.promise).toBe(promise);
+    expect(await result.values.promise).toBe('ok');
+  });
+
+  it('should validate class and built-in getters without reconstructing objects', async () => {
+    class Hidden {
+      v?: string;
+
+      constructor(value: string) {
+        Object.defineProperty(this, 'v', { value, enumerable: false });
+      }
+
+      get item() {
+        return this.v?.length;
+      }
+    }
+
+    const hidden = new Hidden('abc');
+    const url = new URL('https://example.com/a');
+    const bytes = new Uint8Array([1, 2]);
+    const params = new URLSearchParams('a=1');
+    const domError = new DOMException('bad', 'Error');
+    const schema = {
+      type: 'object',
+      properties: {
+        hidden: {
+          type: 'object',
+          properties: { item: { type: 'integer' } },
+        },
+        url: {
+          type: 'object',
+          properties: { href: { type: 'string', pattern: '^https://' } },
+        },
+        bytes: {
+          type: 'object',
+          properties: { length: { type: 'integer', minimum: 2 } },
+        },
+        params: {
+          type: 'object',
+          properties: { size: { type: 'integer', minimum: 1 } },
+        },
+        domError: {
+          type: 'object',
+          properties: { message: { type: 'string', minLength: 1 } },
+        },
+      },
+      required: ['hidden', 'url', 'bytes', 'params', 'domError'],
+    };
+
+    const input: FieldValues = { hidden, url, bytes, params, domError };
+    const result = await ataResolver(schema)(input, undefined, {
+      fields,
+      shouldUseNativeValidation,
+    });
+
+    expect(result.errors).toEqual({});
+    expect(result.values).toBe(input);
+    expect(result.values.hidden).toBe(hidden);
+    expect(result.values.url).toBe(url);
+    expect(result.values.bytes).toBe(bytes);
+    expect(result.values.params).toBe(params);
+    expect(result.values.domError).toBe(domError);
+  });
+
+  it('should not trust Symbol.toStringTag when choosing the copy path', async () => {
+    class TaggedMap {
+      get [Symbol.toStringTag]() {
+        return 'Map';
+      }
+    }
+
+    class TaggedDate {
+      get [Symbol.toStringTag]() {
+        return 'Date';
+      }
+    }
+
+    class TaggedSet {
+      get [Symbol.toStringTag]() {
+        return 'Set';
+      }
+    }
+
+    class TaggedBlob {
+      get [Symbol.toStringTag]() {
+        return 'Blob';
+      }
+    }
+
+    class TaggedArray extends Array<number | string> {
+      get [Symbol.toStringTag]() {
+        return 'MyArray';
+      }
+    }
+
+    class TaggedError extends Error {
+      get [Symbol.toStringTag]() {
+        return 'MyError';
+      }
+    }
+
+    class TaggedMapSubclass extends Map<string, number> {
+      get [Symbol.toStringTag]() {
+        return 'MyMap';
+      }
+    }
+
+    const defaultSchema = {
+      type: 'object',
+      properties: {
+        name: { type: 'string' },
+        role: { type: 'string', default: 'user' },
+      },
+      required: ['name'],
+    };
+    const taggedMap = new TaggedMap();
+    const taggedDate = new TaggedDate();
+    const taggedSet = new TaggedSet();
+    const taggedBlob = new TaggedBlob();
+    const plainTagged = { [Symbol.toStringTag]: 'Map' };
+    const hiddenTagged = Object.defineProperty({}, Symbol.toStringTag, {
+      value: 'Date',
+    });
+    const arrayTagged = Object.assign([1, 2], { [Symbol.toStringTag]: 'Map' });
+    const input: FieldValues = {
+      name: 'abc',
+      taggedMap,
+      taggedDate,
+      taggedSet,
+      taggedBlob,
+      plainTagged,
+      hiddenTagged,
+      arrayTagged,
+    };
+
+    const result = await ataResolver(defaultSchema)(input, undefined, {
+      fields,
+      shouldUseNativeValidation,
+    });
+
+    expect(result.errors).toEqual({});
+    expect(result.values.role).toBe('user');
+    expect(result.values.taggedMap).toBe(taggedMap);
+    expect(result.values.taggedDate).toBe(taggedDate);
+    expect(result.values.taggedSet).toBe(taggedSet);
+    expect(result.values.taggedBlob).toBe(taggedBlob);
+    expect(result.values.plainTagged).toBe(plainTagged);
+    expect(result.values.hiddenTagged).toBe(hiddenTagged);
+    expect(result.values.arrayTagged).toBe(arrayTagged);
+    expect(hasOwn(arrayTagged, Symbol.toStringTag)).toBe(true);
+    expect(hasOwn(input, 'role')).toBe(false);
+
+    const taggedObjectSchema = {
+      type: 'object',
+      properties: {
+        value: {
+          type: 'object',
+          properties: { role: { type: 'string', default: 'user' } },
+        },
+      },
+      required: ['value'],
+    };
+    const plainChangedInput: FieldValues = { value: plainTagged };
+    const plainChanged = await ataResolver(taggedObjectSchema)(
+      plainChangedInput,
+      undefined,
+      { fields, shouldUseNativeValidation },
+    );
+    expect(plainChanged.errors).toEqual({});
+    expect(plainChanged.values.value).not.toBe(plainTagged);
+    expect(plainChanged.values.value.role).toBe('user');
+    expect(plainChanged.values.value[Symbol.toStringTag]).toBe('Map');
+
+    const hiddenChangedInput: FieldValues = { value: hiddenTagged };
+    const hiddenChanged = await ataResolver(taggedObjectSchema)(
+      hiddenChangedInput,
+      undefined,
+      { fields, shouldUseNativeValidation },
+    );
+    expect(hiddenChanged.errors).toEqual({});
+    expect(hiddenChanged.values.value).not.toBe(hiddenTagged);
+    expect(hiddenChanged.values.value.role).toBe('user');
+
+    const arraySchema = {
+      type: 'object',
+      properties: {
+        x: { type: 'array', items: { type: 'integer' } },
+      },
+      required: ['x'],
+    };
+    const good = new TaggedArray();
+    good.push(1, 2);
+    const goodInput: FieldValues = { x: good };
+    const goodResult = await ataResolver(arraySchema)(goodInput, undefined, {
+      fields,
+      shouldUseNativeValidation,
+    });
+    expect(goodResult.errors).toEqual({});
+    expect(goodResult.values.x).toBe(good);
+    expect(goodResult.values.x).toBeInstanceOf(TaggedArray);
+    expect(Array.isArray(goodResult.values.x)).toBe(true);
+
+    const coerced = new TaggedArray();
+    coerced.push('1', 2);
+    const coercedResult = await ataResolver(arraySchema, {
+      coerceTypes: true,
+    })({ x: coerced }, undefined, {
+      fields,
+      shouldUseNativeValidation,
+    });
+    expect(coercedResult.errors).toEqual({});
+    expect(coercedResult.values.x).not.toBe(coerced);
+    expect(coercedResult.values.x).toBeInstanceOf(TaggedArray);
+    expect(Array.from(coercedResult.values.x as number[])).toEqual([1, 2]);
+    expect(coerced[0]).toBe('1');
+
+    const bad = new TaggedArray();
+    bad.push('a', 2);
+    const badInput: FieldValues = { x: bad };
+    const badResult = await ataResolver(arraySchema)(badInput, undefined, {
+      fields,
+      shouldUseNativeValidation,
+    });
+    const badErrors = badResult.errors.x as unknown as
+      | { type?: string }[]
+      | undefined;
+    expect(badErrors?.[0]?.type).toBe('type');
+
+    const objectSchema = {
+      type: 'object',
+      properties: { value: { type: 'object' } },
+      required: ['value'],
+    };
+    const objectResult = await ataResolver(objectSchema)(
+      { value: good },
+      undefined,
+      { fields, shouldUseNativeValidation },
+    );
+    expect(objectResult.errors.value?.type).toBe('type');
+
+    const error = new TaggedError('boom');
+    const map = new TaggedMapSubclass([['k', 1]]);
+    const changedSchema = {
+      type: 'object',
+      properties: {
+        error: {
+          type: 'object',
+          properties: { label: { type: 'string', default: 'x' } },
+        },
+        map: {
+          type: 'object',
+          properties: { label: { type: 'string', default: 'x' } },
+        },
+      },
+      required: ['error', 'map'],
+    };
+    const changedInput: FieldValues = { error, map };
+    const changed = await ataResolver(changedSchema)(changedInput, undefined, {
+      fields,
+      shouldUseNativeValidation,
+    });
+    expect(changed.errors).toEqual({});
+    expect(changed.values.error).toBe(error);
+    expect(changed.values.error.message).toBe('boom');
+    expect(typeof changed.values.error.stack).toBe('string');
+    expect(changed.values.error.label).toBe('x');
+    expect(changed.values.map).toBe(map);
+    expect(changed.values.map.size).toBe(1);
+    expect(changed.values.map.get('k')).toBe(1);
+    expect(changed.values.map.label).toBe('x');
+  });
+
+  it('should not read throwing enumerable getters outside the schema', async () => {
+    const defaultSchema = {
+      type: 'object',
+      properties: {
+        name: { type: 'string' },
+        role: { type: 'string', default: 'user' },
+      },
+      required: ['name'],
+    };
+    const input: FieldValues = { name: 'abc' };
+    Object.defineProperty(input, 'boom', {
+      enumerable: true,
+      get() {
+        throw new Error('getter boom');
+      },
+    });
+
+    const result = await ataResolver(defaultSchema)(input, undefined, {
+      fields,
+      shouldUseNativeValidation,
+    });
+
+    expect(result.errors).toEqual({});
+    expect(result.values.role).toBe('user');
+    expect(hasOwn(input, 'role')).toBe(false);
+    expect(() => result.values.boom).toThrow('getter boom');
   });
 
   it('should keep untouched built-in values by reference', async () => {
@@ -715,7 +1127,7 @@ describe('ataResolver', () => {
     expect(hasOwn(protoInput, 'role')).toBe(false);
   });
 
-  it('should isolate File and Blob values from nested preprocessing', async () => {
+  it('should pass File and Blob values through by reference', async () => {
     const file = new File(['abc'], 'a.png', {
       type: 'image/png',
       lastModified: 5,
@@ -743,17 +1155,19 @@ describe('ataResolver', () => {
     });
 
     expect(result.errors).toEqual({});
-    expect(hasOwn(file, 'label')).toBe(false);
+    expect(result.values.file).toBe(file);
     expect(result.values.file).toBeInstanceOf(File);
     expect(result.values.file.name).toBe('a.png');
     expect(result.values.file.size).toBe(3);
     expect(result.values.file.type).toBe('image/png');
     expect(result.values.file.lastModified).toBe(5);
     expect(result.values.file.label).toBe('f');
-    expect(hasOwn(blob, 'label')).toBe(false);
+    expect(hasOwn(file, 'label')).toBe(true);
+    expect(result.values.blob).toBe(blob);
     expect(result.values.blob).toBeInstanceOf(Blob);
     expect(result.values.blob.size).toBe(3);
     expect(result.values.blob.label).toBe('b');
+    expect(hasOwn(blob, 'label')).toBe(true);
   });
 
   it('should keep form values pristine when trigger and submit run', async () => {
