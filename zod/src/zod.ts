@@ -118,7 +118,6 @@ function parseZod4Issues(
       error.origin === 'record' &&
       error.issues.length > 0
     ) {
-      // The wrapper's default message is a generic "Invalid key in record".
       const keyIssues = error.issues.map((e) => ({
         ...e,
         path: [...error.path, ...e.path],
