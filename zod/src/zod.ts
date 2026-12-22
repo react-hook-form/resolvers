@@ -113,6 +113,19 @@ function parseZod4Issues(
     const { code, message, path } = error;
     const _path = path.join('.');
 
+    if (
+      error.code === 'invalid_key' &&
+      error.origin === 'record' &&
+      error.issues.length > 0
+    ) {
+      const keyIssues = error.issues.map((e) => ({
+        ...e,
+        path: [...error.path, ...e.path],
+      }));
+      zodErrors.splice(i + 1, 0, ...keyIssues);
+      continue;
+    }
+
     if (!errors[_path]) {
       if (error.code === 'invalid_union' && error.errors.length > 0) {
         // Surface the error from whichever union member came closest to
