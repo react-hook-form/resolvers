@@ -73,7 +73,13 @@ export const joiResolver: Resolver =
       result = schema.validate(values, _schemaOptions);
     } else {
       try {
-        result.value = await schema.validateAsync(values, _schemaOptions);
+        const validated = await schema.validateAsync(values, _schemaOptions);
+        const { warnings, debug, artifacts } = _schemaOptions;
+        // Early Joi 17 versions ignore the artifacts option.
+        result.value =
+          warnings || debug || (artifacts && 'artifact' in schema)
+            ? validated.value
+            : validated;
       } catch (e) {
         result.error = e;
       }
