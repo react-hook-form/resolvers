@@ -118,6 +118,37 @@ describe('zodResolver', () => {
     });
   });
 
+  it('should surface the messages of the record key schema', async () => {
+    const recordSchema = z.object({
+      prices: z.record(
+        z
+          .string()
+          .min(3, 'Code needs 3 letters')
+          .regex(/^[A-Z]+$/, 'Use capitals'),
+        z.number(),
+      ),
+    });
+
+    const result = await zodResolver(recordSchema)(
+      { prices: { us: 1 } },
+      undefined,
+      { fields: {}, criteriaMode: 'all', shouldUseNativeValidation },
+    );
+
+    expect(result.errors).toEqual({
+      prices: {
+        us: {
+          message: 'Code needs 3 letters',
+          type: 'too_small',
+          types: {
+            too_small: 'Code needs 3 letters',
+            invalid_format: 'Use capitals',
+          },
+        },
+      },
+    });
+  });
+
   it('should not throw when a discriminated union is submitted without its discriminator set', async () => {
     // https://github.com/react-hook-form/resolvers/issues/ (zod4
     // discriminatedUnion with no matching discriminator used to throw
