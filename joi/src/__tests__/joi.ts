@@ -1,3 +1,4 @@
+import * as Joi from 'joi';
 import { joiResolver } from '..';
 import { fields, invalidData, schema, validData } from './__fixtures__/data';
 
@@ -17,6 +18,27 @@ describe('joiResolver', () => {
     expect(validateAsyncSpy).toHaveBeenCalledTimes(1);
     expect(result).toEqual({ errors: {}, values: validData });
   });
+
+  it.each([{}, { warnings: true }, { artifacts: true }, { debug: true }])(
+    'returns the validated form fields with Joi options %j',
+    async (options) => {
+      const formSchema = Joi.object({
+        value: Joi.number().min(10).warn(),
+        warning: Joi.string(),
+      });
+
+      const result = await joiResolver(formSchema, options)(
+        { value: '8', warning: 'Fragile' },
+        undefined,
+        { fields: {}, shouldUseNativeValidation },
+      );
+
+      expect(result).toEqual({
+        values: { value: 8, warning: 'Fragile' },
+        errors: {},
+      });
+    },
+  );
 
   it('should return values from joiResolver with `mode: sync` when validation pass', async () => {
     const validateAsyncSpy = vi.spyOn(schema, 'validateAsync');
