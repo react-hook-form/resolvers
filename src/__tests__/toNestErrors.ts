@@ -389,6 +389,41 @@ test('keeps nested field errors when an object-level error is reported after the
   expect(childrenFirst).toEqual(parentFirst);
 });
 
+test.each([
+  ['message', { message: 'user is invalid' }],
+  ['types', { types: { custom: 'user is invalid', min: 'too short' } }],
+  ['ref', {}],
+])(
+  'does not copy the metadata of a parent error into a child field called "%s"',
+  (name, metadata) => {
+    const userRef = { name: 'user' };
+    const childRef = { name: `user.${name}` };
+
+    const result = toNestErrors(
+      {
+        user: { type: 'custom', ...metadata },
+        [`user.${name}`]: { type: 'required', message: 'child is required' },
+      } as any,
+      {
+        fields: {
+          user: {
+            ref: userRef,
+            [name]: { name: `user.${name}`, ref: childRef },
+          },
+        } as any as Record<InternalFieldName, Field['_f']>,
+        names: ['user', `user.${name}`],
+        shouldUseNativeValidation: false,
+      },
+    ) as any;
+
+    expect(result.user[name]).toEqual({
+      type: 'required',
+      message: 'child is required',
+      ref: childRef,
+    });
+  },
+);
+
 test('does not throw SyntaxError for field names containing regex metacharacters', () => {
   expect(() =>
     toNestErrors(

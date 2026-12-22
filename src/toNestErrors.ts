@@ -36,11 +36,43 @@ export const toNestErrors = <TFieldValues extends FieldValues>(
     } else {
       // Keep nested field errors already set under this path, so the result
       // doesn't depend on whether the object error comes before or after them.
-      set(fieldErrors, path, Object.assign({}, get(fieldErrors, path), error));
+      set(
+        fieldErrors,
+        path,
+        Object.assign(
+          getNestedErrors(errors, path, get(fieldErrors, path)),
+          error,
+        ),
+      );
     }
   }
 
   return fieldErrors;
+};
+
+// Picks the entries of `existing` that were set for a field below `path`. What
+// is already at `path` can also be metadata of a parent error, e.g. its
+// `message` when a field is called `message`, which must not be copied.
+const getNestedErrors = (
+  errors: FieldErrors,
+  path: InternalFieldName,
+  existing: unknown,
+) => {
+  const nestedErrors: Record<string, unknown> = {};
+  if (existing && typeof existing === 'object') {
+    const prefix = `${escapeBrackets(path)}.`;
+    for (const name in errors) {
+      const nestedPath = escapeBrackets(name);
+      if (nestedPath.startsWith(prefix)) {
+        const key = nestedPath.slice(prefix.length).split('.')[0];
+        const nestedError = (existing as Record<string, unknown>)[key];
+        if (nestedError && typeof nestedError === 'object') {
+          nestedErrors[key] = nestedError;
+        }
+      }
+    }
+  }
+  return nestedErrors;
 };
 
 // Collects every path that is followed by `.<digit>` in one of the names,
