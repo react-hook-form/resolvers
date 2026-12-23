@@ -1,4 +1,4 @@
-import { Field, FieldError, InternalFieldName } from 'react-hook-form';
+import { Field, FieldError, InternalFieldName, get } from 'react-hook-form';
 import { toNestErrors } from '../toNestErrors';
 
 const flatObject: Record<string, FieldError> = {
@@ -431,6 +431,31 @@ test.each([
       ...childError,
       ref: childRef,
     });
+  },
+);
+
+test.each([
+  ['items[0]', 'items[0].name'],
+  ['user["profile"]', 'user["profile"].name'],
+])(
+  'keeps nested errors when "%s" is reported after "%s"',
+  (parentPath, childPath) => {
+    const childError = { type: 'required', message: 'name is required' };
+    const parentError = { type: 'custom', message: 'invalid' };
+
+    const result = toNestErrors(
+      {
+        [childPath]: { ...childError },
+        [parentPath]: { ...parentError },
+      },
+      { fields: {}, shouldUseNativeValidation: false },
+    );
+
+    expect(get(result, childPath)).toEqual({
+      ...childError,
+      ref: undefined,
+    });
+    expect(get(result, parentPath)).toMatchObject(parentError);
   },
 );
 
