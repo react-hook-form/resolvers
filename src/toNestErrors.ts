@@ -19,7 +19,10 @@ export const toNestErrors = <TFieldValues extends FieldValues>(
   const fieldArrayPaths = getFieldArrayPaths(
     options.names || Object.keys(errors),
   );
-  for (const path in errors) {
+  const errorPaths = Object.keys(errors)
+    .map((path) => ({ path, depth: getPathDepth(path) }))
+    .sort((a, b) => a.depth - b.depth);
+  for (const { path } of errorPaths) {
     const field = get(options.fields, path) as Field['_f'] | undefined;
     // Radio/checkbox fields keep a placeholder `ref` (`{ name, type }`) and
     // store the actual DOM elements in `refs`, matching react-hook-form's
@@ -40,6 +43,13 @@ export const toNestErrors = <TFieldValues extends FieldValues>(
 
   return fieldErrors;
 };
+
+// An object-level error must be set before the errors nested below it,
+// otherwise `set` replaces the nested object. Depth counts path segments the
+// same way react-hook-form's `set` splits them, so both issue orders produce
+// the same nested errors.
+const getPathDepth = (path: string) =>
+  path.split(/[.[\]'"]/).filter(Boolean).length;
 
 // Collects every path that is followed by `.<digit>` in one of the names,
 // i.e. every name that is a field array. Building the set once keeps the
