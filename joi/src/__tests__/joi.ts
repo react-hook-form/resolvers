@@ -117,4 +117,34 @@ describe('joiResolver', () => {
     });
     expect(result).toEqual({ errors: {}, values: validData });
   });
+
+  it('should throw any error unrelated to Joi', async () => {
+    const schemaWithExternal = Joi.object({
+      username: Joi.string().external(async () => {
+        throw new Error('custom error');
+      }),
+    });
+    const promise = joiResolver(schemaWithExternal)(
+      { username: 'test' },
+      undefined,
+      { fields: {}, shouldUseNativeValidation },
+    );
+
+    await expect(promise).rejects.toThrow('custom error');
+  });
+
+  it('should return the errors reported by `external`', async () => {
+    const schemaWithExternal = Joi.object({
+      username: Joi.string().external((_, helpers) =>
+        helpers.error('any.invalid'),
+      ),
+    });
+    const result = await joiResolver(schemaWithExternal)(
+      { username: 'test' },
+      undefined,
+      { fields: {}, shouldUseNativeValidation },
+    );
+
+    expect(result.errors).toMatchObject({ username: { type: 'any.invalid' } });
+  });
 });
