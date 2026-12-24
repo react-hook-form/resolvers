@@ -79,7 +79,12 @@ export const joiResolver: Resolver =
           warnings || debug || (artifacts && 'artifact' in schema)
             ? validated.value
             : validated;
-      } catch (e) {
+      } catch (e: any) {
+        // Only Joi's own errors describe the fields
+        if (!e || !e.isJoi) {
+          throw e;
+        }
+
         result.error = e;
       }
     }
