@@ -136,6 +136,38 @@ describe('yupResolver', () => {
     expect(result).toMatchSnapshot();
   });
 
+  it('should keep nested field errors when a yup.test on their object fails', async () => {
+    const result = await yupResolver(
+      yup.object({
+        user: yup
+          .object({
+            name: yup.string().required('name is required'),
+            email: yup.string(),
+          })
+          .test('user', 'user is invalid', () => false),
+      }),
+    )({ user: { name: '', email: '' } }, undefined, {
+      fields: {},
+      shouldUseNativeValidation,
+    });
+
+    expect(result).toEqual({
+      values: {},
+      errors: {
+        user: {
+          type: 'user',
+          message: 'user is invalid',
+          ref: undefined,
+          name: {
+            type: 'required',
+            message: 'name is required',
+            ref: undefined,
+          },
+        },
+      },
+    });
+  });
+
   it("should merge default yup resolver options with yup's options", async () => {
     const validateSpy = vi.spyOn(schema, 'validate');
 

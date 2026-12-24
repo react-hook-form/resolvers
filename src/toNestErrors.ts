@@ -19,7 +19,11 @@ export const toNestErrors = <TFieldValues extends FieldValues>(
   const fieldArrayPaths = getFieldArrayPaths(
     options.names || Object.keys(errors),
   );
-  for (const path in errors) {
+  // A parent error must be set before the errors nested below it, otherwise
+  // `set` replaces the nested object. For consistently formatted paths the
+  // parent is always shorter than its descendants.
+  const errorPaths = Object.keys(errors).sort((a, b) => a.length - b.length);
+  for (const path of errorPaths) {
     const field = get(options.fields, path) as Field['_f'] | undefined;
     // Radio/checkbox fields keep a placeholder `ref` (`{ name, type }`) and
     // store the actual DOM elements in `refs`, matching react-hook-form's
