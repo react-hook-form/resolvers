@@ -54,4 +54,17 @@ describe('errorsToRecord', () => {
     const record = errorsToRecord(false)(error);
     expect(record[FIRST_NAME_FIELD_PATH]).toMatchObject(FIRST_NAME_ERROR_SHAPE);
   });
+
+  it.each([false, true])(
+    'should keep a field name that starts with a digit (all criteria: %s)',
+    (validateAllFieldCriteria) => {
+      const schema = t.type({
+        '2faCode': t.string,
+        list: t.array(t.type({ '1st': t.string })),
+      });
+      const error = assertLeft(schema.decode({ list: [{}] }));
+      const record = errorsToRecord(validateAllFieldCriteria)(error);
+      expect(Object.keys(record).sort()).toEqual(['2faCode', 'list[0].1st']);
+    },
+  );
 });

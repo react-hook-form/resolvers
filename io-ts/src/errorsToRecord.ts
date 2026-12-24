@@ -3,7 +3,7 @@ import * as Option from 'fp-ts/Option';
 import * as ReadonlyArray from 'fp-ts/ReadonlyArray';
 import * as ReadonlyRecord from 'fp-ts/ReadonlyRecord';
 import * as SemiGroup from 'fp-ts/Semigroup';
-import { absurd, flow, identity, not, pipe } from 'fp-ts/function';
+import { absurd, flow, identity, pipe } from 'fp-ts/function';
 import * as t from 'io-ts';
 import {
   ExactType,
@@ -45,8 +45,12 @@ const formatErrorPath = (context: t.Context): string =>
     ReadonlyArray.map((key) =>
       pipe(
         key,
-        (k) => parseInt(k, 10),
-        Either.fromPredicate(not<number>(Number.isNaN), () => key),
+        // `parseInt` alone would also read a key such as `2faCode` as an index
+        Either.fromPredicate(
+          (k) => /^\d+$/.test(k),
+          () => key,
+        ),
+        Either.map((k) => parseInt(k, 10)),
       ),
     ),
     ReadonlyArray.toArray,
