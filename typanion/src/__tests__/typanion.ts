@@ -96,6 +96,75 @@ describe('typanionResolver', () => {
     expect(input).toEqual({ age: '42', like: { enabled: 'true' } });
   });
 
+  it('should report errors of field names that typanion quotes', async () => {
+    const quotedSchema = t.isObject({
+      'first-name': t.isString(),
+      'line-items': t.cascade(
+        t.isArray(t.isObject({ 'unit-price': t.isNumber() })),
+        [t.hasMinLength(2)],
+      ),
+    });
+    const names = ['first-name', 'line-items.0.unit-price'] as const;
+    const [firstName, unitPrice] = names.map(() =>
+      document.createElement('input'),
+    );
+
+    const result = await typanionResolver(quotedSchema)(
+      { 'line-items': [{ 'unit-price': 'a' }] } as any,
+      undefined,
+      {
+        fields: {
+          'first-name': { name: names[0], ref: firstName },
+          'line-items': [
+            { 'unit-price': { name: names[1], ref: unitPrice } },
+          ] as any,
+        },
+        names: [...names],
+        shouldUseNativeValidation: true,
+      },
+    );
+
+    expect(result.errors).toEqual({
+      'first-name': {
+        message: 'Expected a string (got undefined)',
+        ref: firstName,
+      },
+      'line-items': [
+        {
+          'unit-price': {
+            message: 'Expected a number (got "a")',
+            ref: unitPrice,
+          },
+        },
+      ],
+    });
+    expect(firstName.validationMessage).toBe(
+      'Expected a string (got undefined)',
+    );
+    expect(unitPrice.validationMessage).toBe('Expected a number (got "a")');
+  });
+
+  it('should set the root error of a field array whose name typanion quotes', async () => {
+    const result = await typanionResolver(
+      t.isObject({
+        'line-items': t.cascade(t.isArray(t.isUnknown()), [t.hasMinLength(2)]),
+      }),
+    )({ 'line-items': [{}] }, undefined, {
+      fields: {},
+      names: ['line-items.0.name'] as any,
+      shouldUseNativeValidation,
+    });
+
+    expect(result.errors).toEqual({
+      'line-items': {
+        root: {
+          message: 'Expected to have a length of at least 2 elements (got 1)',
+          ref: undefined,
+        },
+      },
+    });
+  });
+
   /**
    * Type inference tests
    */

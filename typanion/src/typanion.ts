@@ -11,7 +11,12 @@ function parseErrors(errors: string[], parsedErrors: FieldErrors = {}) {
   return errors.reduce((acc, error) => {
     const fieldIndex = error.indexOf(':');
 
-    const field = error.slice(1, fieldIndex);
+    // Typanion quotes keys that aren't plain identifiers, for example
+    // `.["first-name"]`, while react-hook-form registers `first-name`.
+    const field = error
+      .slice(0, fieldIndex)
+      .replace(/\.?\["(.*?)"]/g, '.$1')
+      .slice(1);
     const message = error.slice(fieldIndex + 1).trim();
 
     acc[field] = {
