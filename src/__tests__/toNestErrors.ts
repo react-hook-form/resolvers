@@ -436,6 +436,7 @@ test.each([
 
 test.each([
   ['items[0]', 'items[0].name'],
+  ['account', 'account.2faCode'],
   ['user["profile"]', 'user["profile"].name'],
 ])(
   'keeps nested errors when "%s" is reported after "%s"',
@@ -458,6 +459,23 @@ test.each([
     expect(get(result, parentPath)).toMatchObject(parentError);
   },
 );
+
+test('distinguishes array indices from field names starting with digits', () => {
+  const result = toNestErrors(
+    {
+      accounts: { type: 'min' },
+      'accounts.12': { type: 'custom' },
+    },
+    {
+      fields: {},
+      names: ['accounts.12.2faCode'],
+      shouldUseNativeValidation: false,
+    },
+  );
+
+  expect(get(result, 'accounts.root.type')).toBe('min');
+  expect(get(result, 'accounts.12.type')).toBe('custom');
+});
 
 test('does not throw SyntaxError for field names containing regex metacharacters', () => {
   expect(() =>
