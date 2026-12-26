@@ -57,10 +57,14 @@ export const nopeResolver: Resolver =
   (values, context, options) => {
     const result = schema.validate(values, context, schemaOptions) as
       | ShapeErrors
+      | string
       | undefined;
 
     if (result) {
-      return { values: {}, errors: toNestErrors(parseErrors(result), options) };
+      // Object-level rules such as `noUnknown` return a plain message
+      const errors = typeof result === 'string' ? { '': result } : result;
+
+      return { values: {}, errors: toNestErrors(parseErrors(errors), options) };
     }
 
     options.shouldUseNativeValidation && validateFieldsNatively({}, options);
