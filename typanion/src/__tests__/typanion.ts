@@ -96,6 +96,41 @@ describe('typanionResolver', () => {
     expect(input).toEqual({ age: '42', like: { enabled: 'true' } });
   });
 
+  it('should report isOneOf errors on the field path', async () => {
+    const contact = t.isOneOf([
+      t.isObject({ email: t.isString() }),
+      t.isObject({
+        phones: t.isArray(t.isOneOf([t.isNumber(), t.isBoolean()])),
+      }),
+    ]);
+    const input = { email: 1, phones: ['x'] } as any;
+    const options = { fields: {}, shouldUseNativeValidation };
+
+    const contactErrors = {
+      email: { message: 'Expected a string (got 1)', ref: undefined },
+      phones: [{ message: 'Expected a number (got "x")', ref: undefined }],
+    };
+
+    expect(
+      await typanionResolver(
+        t.isObject({
+          id: t.isOneOf([t.isString(), t.isNumber()]),
+          contact,
+        }),
+      )({ id: false, contact: input } as any, undefined, options),
+    ).toEqual({
+      errors: {
+        id: { message: 'Expected a number (got false)', ref: undefined },
+        contact: contactErrors,
+      },
+      values: {},
+    });
+
+    expect(
+      await typanionResolver(contact as any)(input, undefined, options),
+    ).toEqual({ errors: contactErrors, values: {} });
+  });
+
   /**
    * Type inference tests
    */
