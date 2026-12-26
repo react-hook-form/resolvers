@@ -11,7 +11,11 @@ function parseErrors(errors: string[], parsedErrors: FieldErrors = {}) {
   return errors.reduce((acc, error) => {
     const fieldIndex = error.indexOf(':');
 
-    const field = error.slice(1, fieldIndex);
+    // `isOneOf` adds the number of the failed branch to the path, for example
+    // `.contact#2.email`, or `.#2.email` when the whole schema is a union
+    const field = error
+      .slice(1, fieldIndex)
+      .replace(/^(#\d+)+\.|(#\d+)+(?=[.[]|$)/g, '');
     const message = error.slice(fieldIndex + 1).trim();
 
     acc[field] = {
