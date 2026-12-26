@@ -70,6 +70,49 @@ describe('typeboxResolver', () => {
     expect(result).toEqual({ errors: {}, values: { id: '3' } });
   });
 
+  it.each(['dependencies', 'dependentRequired'])(
+    'should attach each missing property of `%s` to its own field',
+    async (keyword) => {
+      const schema = Type.Object({
+        payments: Type.Array(
+          Type.Object(
+            {
+              card: Type.Optional(Type.String()),
+              holder: Type.Optional(Type.String()),
+              cvc: Type.Optional(Type.String()),
+              expiry: Type.Optional(Type.String()),
+            },
+            { [keyword]: { card: ['holder', 'cvc', 'expiry'] } },
+          ),
+        ),
+      });
+      const values = { payments: [{ card: '4242', holder: 'Jane' }] };
+      const error = (property: string) => {
+        const message = `must have properties ${property} when property card is present`;
+
+        return { message, type: keyword, types: { [keyword]: message } };
+      };
+
+      for (const resolver of [
+        typeboxResolver(schema),
+        typeboxResolver(Compile(schema)),
+      ]) {
+        const result = await resolver(values, undefined, {
+          fields: {},
+          criteriaMode: 'all',
+          shouldUseNativeValidation,
+        });
+
+        expect(result).toEqual({
+          values: {},
+          errors: {
+            payments: [{ cvc: error('cvc'), expiry: error('expiry') }],
+          },
+        });
+      }
+    },
+  );
+
   /**
    * Type inference tests
    */

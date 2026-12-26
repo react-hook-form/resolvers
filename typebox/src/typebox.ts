@@ -6,24 +6,64 @@ import type { TLocalizedValidationError } from 'typebox/error';
 import { Locale } from 'typebox/system';
 import { Value } from 'typebox/value';
 
-// TypeBox reports a single `required` error on the parent object listing every
-// missing property; split it into one error per missing field so each one lands
-// on its own path, re-localizing the message for that single property.
-function expandRequiredErrors(
+// TypeBox reports missing properties on the parent object; split the error into
+// one per missing field so each one lands on its own path, re-localizing the
+// message for that single property.
+function toFieldErrors(
+  error: TLocalizedValidationError,
+  param: 'requiredProperties' | 'dependencies',
+  properties: string[],
+) {
+  return properties.map((property) => {
+    const single = {
+      ...error,
+      instancePath: `${error.instancePath}/${property.replace(/~/g, '~0').replace(/\//g, '~1')}`,
+      params: { ...error.params, [param]: [property] },
+    } as TLocalizedValidationError;
+    return { ...single, message: Locale.Get()(single) };
+  });
+}
+
+function expandMissingPropertyErrors(
   errors: TLocalizedValidationError[],
+  values: unknown,
 ): TLocalizedValidationError[] {
-  return errors.flatMap<TLocalizedValidationError>((error) =>
-    error.keyword === 'required'
-      ? error.params.requiredProperties.map((property) => {
-          const single = {
-            ...error,
-            instancePath: `${error.instancePath}/${property.replace(/~/g, '~0').replace(/\//g, '~1')}`,
-            params: { requiredProperties: [property] },
-          };
-          return { ...single, message: Locale.Get()(single) };
-        })
-      : [error],
-  );
+  return errors.flatMap((error, index) => {
+    if (error.keyword === 'required') {
+      return toFieldErrors(
+        error,
+        'requiredProperties',
+        error.params.requiredProperties,
+      );
+    }
+
+    if (
+      error.keyword === 'dependencies' ||
+      error.keyword === 'dependentRequired'
+    ) {
+      // `dependentRequired` repeats the same error for each missing property
+      const previous = errors[index - 1];
+      if (
+        previous &&
+        previous.instancePath === error.instancePath &&
+        previous.message === error.message
+      ) {
+        return [];
+      }
+
+      // Unlike `required`, the error also lists the properties that are present
+      const parent = Value.Pointer.Get(values, error.instancePath);
+      return toFieldErrors(
+        error,
+        'dependencies',
+        error.params.dependencies.filter(
+          (property) => !Object.prototype.hasOwnProperty.call(parent, property),
+        ),
+      );
+    }
+
+    return [error];
+  });
 }
 
 function parseErrorSchema(
@@ -95,10 +135,11 @@ export function typeboxResolver<
   StaticDecode<Schema, TypeContext>
 > {
   return async (values: Static<Schema, TypeContext>, _, options) => {
-    const errors = expandRequiredErrors(
+    const errors = expandMissingPropertyErrors(
       schema instanceof Validator
         ? (schema as Validator<TypeContext, Schema>).Errors(values)
         : Value.Errors(schema, values),
+      values,
     );
 
     if (!errors.length) {
