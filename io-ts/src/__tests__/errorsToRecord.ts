@@ -55,6 +55,39 @@ describe('errorsToRecord', () => {
     expect(record[FIRST_NAME_FIELD_PATH]).toMatchObject(FIRST_NAME_ERROR_SHAPE);
   });
 
+  it('should keep the field names of strict and branded types', () => {
+    interface Brand {
+      readonly Brand: unique symbol;
+    }
+    const account = t.strict({
+      username: t.string,
+      address: t.strict({ city: t.string }),
+    });
+    const schemas = [
+      account,
+      t.brand(
+        account,
+        (_x): _x is t.Branded<typeof _x, Brand> => true,
+        'Brand',
+      ),
+      t.intersection([account, t.partial({ nickname: t.string })]),
+    ];
+    for (const schema of schemas) {
+      const error = assertLeft(schema.decode({ address: {} }));
+      const record = errorsToRecord(false)(error);
+      expect(record).toEqual({
+        username: {
+          message: 'expected string but got undefined',
+          type: 'string',
+        },
+        'address.city': {
+          message: 'expected string but got undefined',
+          type: 'string',
+        },
+      });
+    }
+  });
+
   it.each([false, true])(
     'should keep a field name that starts with a digit (all criteria: %s)',
     (validateAllFieldCriteria) => {
