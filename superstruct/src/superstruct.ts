@@ -46,7 +46,7 @@ export function superstructResolver<Input extends FieldValues, Context, Output>(
   schemaOptions: Omit<Parameters<typeof validate>[2], 'coerce'> & {
     coerce: true;
   },
-  resolverOptions: {
+  resolverOptions?: {
     raw?: boolean;
   },
 ): Resolver<Input, Context, Input | Output>;
