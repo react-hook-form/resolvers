@@ -56,15 +56,9 @@ const parseErrorSchema = (
  * });
  */
 export const joiResolver: Resolver =
-  (
-    schema,
-    schemaOptions = {
-      abortEarly: false,
-    },
-    resolverOptions = {},
-  ) =>
+  (schema, schemaOptions, resolverOptions = {}) =>
   async (values, context, options) => {
-    const _schemaOptions = Object.assign({}, schemaOptions, {
+    const _schemaOptions = Object.assign({ abortEarly: false }, schemaOptions, {
       context,
     });
 

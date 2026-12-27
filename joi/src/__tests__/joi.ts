@@ -118,6 +118,33 @@ describe('joiResolver', () => {
     expect(result).toEqual({ errors: {}, values: validData });
   });
 
+  it.each(['async', 'sync'] as const)(
+    "should merge default joi resolver options with joi's options with `mode: %s`",
+    async (mode) => {
+      const formSchema = Joi.object({
+        username: Joi.string().required(),
+        password: Joi.string().required(),
+      });
+      const getErrorPaths = async (schemaOptions: Joi.ValidationOptions) => {
+        const { errors } = await joiResolver(formSchema, schemaOptions, {
+          mode,
+        })({ extra: true }, undefined, {
+          fields: {},
+          shouldUseNativeValidation,
+        });
+        return Object.keys(errors);
+      };
+
+      expect(await getErrorPaths({ allowUnknown: true })).toEqual([
+        'username',
+        'password',
+      ]);
+      expect(
+        await getErrorPaths({ allowUnknown: true, abortEarly: true }),
+      ).toEqual(['username']);
+    },
+  );
+
   it('should throw any error unrelated to Joi', async () => {
     const schemaWithExternal = Joi.object({
       username: Joi.string().external(async () => {
