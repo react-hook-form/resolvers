@@ -58,9 +58,14 @@ const parseErrorSchema = (
 export const joiResolver: Resolver =
   (schema, schemaOptions, resolverOptions = {}) =>
   async (values, context, options) => {
-    const _schemaOptions = Object.assign({ abortEarly: false }, schemaOptions, {
-      context,
-    });
+    // Only override the schemaOptions context when the form actually
+    // provides one; otherwise an explicit Joi context in schemaOptions
+    // would be silently replaced with undefined.
+    const _schemaOptions = Object.assign(
+      { abortEarly: false },
+      schemaOptions,
+      context !== undefined ? { context } : null,
+    );
 
     let result: Record<string, any> = {};
     if (resolverOptions.mode === 'sync') {

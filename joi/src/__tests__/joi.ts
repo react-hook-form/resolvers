@@ -118,6 +118,46 @@ describe('joiResolver', () => {
     expect(result).toEqual({ errors: {}, values: validData });
   });
 
+  it('keeps the schemaOptions context when no form context is given', async () => {
+    const contextSchema = Joi.object({
+      value: Joi.string().valid(Joi.ref('$expected')),
+    });
+
+    const result = await joiResolver(contextSchema, {
+      context: { expected: 'from-options' },
+    })({ value: 'from-options' }, undefined, {
+      fields: {},
+      shouldUseNativeValidation,
+    });
+
+    expect(result).toEqual({
+      errors: {},
+      values: { value: 'from-options' },
+    });
+  });
+
+  it('prefers the form context over the schemaOptions context', async () => {
+    const contextSchema = Joi.object({
+      value: Joi.string().valid(Joi.ref('$expected')),
+    });
+
+    const result = await joiResolver(contextSchema, {
+      context: { expected: 'from-options' },
+    })(
+      { value: 'from-form' },
+      { expected: 'from-form' },
+      {
+        fields: {},
+        shouldUseNativeValidation,
+      },
+    );
+
+    expect(result).toEqual({
+      errors: {},
+      values: { value: 'from-form' },
+    });
+  });
+
   it.each(['async', 'sync'] as const)(
     "should merge default joi resolver options with joi's options with `mode: %s`",
     async (mode) => {
