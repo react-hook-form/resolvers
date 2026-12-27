@@ -28,7 +28,9 @@ function expandMissingPropertyErrors(
   errors: TLocalizedValidationError[],
   values: unknown,
 ): TLocalizedValidationError[] {
-  return errors.flatMap((error, index) => {
+  const seen = new Set<string>();
+
+  return errors.flatMap((error) => {
     if (error.keyword === 'required') {
       return toFieldErrors(
         error,
@@ -42,14 +44,16 @@ function expandMissingPropertyErrors(
       error.keyword === 'dependentRequired'
     ) {
       // `dependentRequired` repeats the same error for each missing property
-      const previous = errors[index - 1];
-      if (
-        previous &&
-        previous.instancePath === error.instancePath &&
-        previous.message === error.message
-      ) {
+      const id = JSON.stringify([
+        error.keyword,
+        error.instancePath,
+        error.params.property,
+        error.params.dependencies,
+      ]);
+      if (seen.has(id)) {
         return [];
       }
+      seen.add(id);
 
       // Unlike `required`, the error also lists the properties that are present
       const parent = Value.Pointer.Get(values, error.instancePath);
