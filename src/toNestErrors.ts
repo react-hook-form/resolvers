@@ -45,19 +45,18 @@ export const toNestErrors = <TFieldValues extends FieldValues>(
   return fieldErrors;
 };
 
-// Collects every path that is followed by `.<digit>` in one of the names,
-// i.e. every name that is a field array. Building the set once keeps the
-// lookup for each error constant, instead of rescanning every registered
-// name for every error.
+// Only a full numeric segment is an array index. A field like user.2faCode
+// belongs to an object. Collect the array paths once for constant-time
+// lookup per error.
 const getFieldArrayPaths = (names: InternalFieldName[]) => {
   const paths = new Set<string>();
+  const indexPattern = /\.\d+(?=\.|$)/g;
   for (const name of names) {
     const path = escapeBrackets(name);
-    for (let i = path.indexOf('.'); i !== -1; i = path.indexOf('.', i + 1)) {
-      const next = path.charCodeAt(i + 1);
-      if (next >= 48 && next <= 57) {
-        paths.add(path.slice(0, i));
-      }
+    let match = indexPattern.exec(path);
+    while (match) {
+      paths.add(path.slice(0, match.index));
+      match = indexPattern.exec(path);
     }
   }
   return paths;
