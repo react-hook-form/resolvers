@@ -123,9 +123,11 @@ exports[`ajvResolver with errorMessage > should return customized error messages
 exports[`ajvResolver with errorMessage > should return customized error messages for certain keywords when walidation fails 1`] = `
 {
   "errors": {
-    "": {
+    "bar": {
       "message": "should not have properties other than foo",
-      "ref": undefined,
+      "ref": {
+        "name": "bar",
+      },
       "type": "additionalProperties",
       "types": {
         "additionalProperties": "should not have properties other than foo",
@@ -420,9 +422,11 @@ exports[`ajvResolver with errorMessage > should return the same customized error
 exports[`ajvResolver with errorMessage > should return the same customized message for all validation failures 1`] = `
 {
   "errors": {
-    "": {
+    "bar": {
       "message": "should be an object with an integer property foo only",
-      "ref": undefined,
+      "ref": {
+        "name": "bar",
+      },
       "type": "additionalProperties",
       "types": {
         "additionalProperties": "should be an object with an integer property foo only",

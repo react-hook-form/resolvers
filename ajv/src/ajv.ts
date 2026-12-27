@@ -21,9 +21,23 @@ const parseErrorSchema = (
       .slice(1)
       .map((segment) => segment.replace(/~1/g, '/').replace(/~0/g, '~'));
 
-    // Both keywords report the parent object in instancePath.
+    // These keywords report the parent object in instancePath.
     if (error.keyword === 'required' || error.keyword === 'dependencies') {
       pathSegments.push(error.params.missingProperty);
+    } else if (error.keyword === 'additionalProperties') {
+      const name = error.params.additionalProperty;
+      // Keep the parent error if RHF would split or reject the name, or
+      // clear it on submit as a top-level `root` error.
+      if (
+        name &&
+        !/[.[\]'"]/.test(name) &&
+        name !== '__proto__' &&
+        name !== 'constructor' &&
+        name !== 'prototype' &&
+        !(name === 'root' && pathSegments.length === 0)
+      ) {
+        pathSegments.push(name);
+      }
     }
 
     // `/deepObject/data` -> `deepObject.data`

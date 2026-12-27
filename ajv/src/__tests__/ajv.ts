@@ -160,6 +160,42 @@ describe('ajvResolver', () => {
     },
   );
 
+  it('attaches each additional property error to its own field', async () => {
+    const name = 'shipping.foo';
+    const ref = document.createElement('input');
+    const result = await ajvResolver<{ shipping: Record<string, string> }>({
+      type: 'object',
+      properties: {
+        shipping: {
+          type: 'object',
+          properties: { city: { type: 'string' } },
+          required: [],
+          additionalProperties: false,
+        },
+      },
+      required: ['shipping'],
+      additionalProperties: false,
+    })(
+      { extra: true, shipping: { city: 'Delhi', foo: 1, bar: 2 } },
+      undefined,
+      {
+        fields: { [name]: { name, ref } },
+        names: [name],
+        shouldUseNativeValidation: true,
+      },
+    );
+
+    const error = {
+      type: 'additionalProperties',
+      message: 'must NOT have additional properties',
+    };
+    expect(result.errors).toEqual({
+      extra: error,
+      shipping: { foo: { ...error, ref }, bar: error },
+    });
+    expect(ref.validationMessage).toBe(error.message);
+  });
+
   it('attaches each missing dependency to its own field', async () => {
     const name = 'shipping.postcode';
     const ref = document.createElement('input');
