@@ -15,6 +15,34 @@ const parseErrorSchema = (
   // those paths and silently drop their errors.
   const parsedErrors: Record<string, FieldError> = Object.create(null);
 
+  const addError = (path: string, error: AjvError) => {
+    if (!parsedErrors[path]) {
+      parsedErrors[path] = {
+        message: error.message,
+        type: error.keyword,
+      };
+    }
+
+    if (validateAllFieldCriteria) {
+      const types = parsedErrors[path].types;
+      const messages = types && types[error.keyword];
+
+      parsedErrors[path] = appendErrors(
+        path,
+        validateAllFieldCriteria,
+        parsedErrors,
+        error.keyword,
+        messages
+          ? ([] as string[]).concat(messages as string[], error.message || '')
+          : error.message,
+      ) as FieldError;
+    }
+  };
+
+  type PendingField = { parent: string; name: string; error: AjvError };
+  let numericFields: PendingField[] | undefined;
+  let metadataFields: PendingField[] | undefined;
+
   const reduceError = (error: AjvError) => {
     const pathSegments = error.instancePath
       .split('/')
@@ -40,30 +68,21 @@ const parseErrorSchema = (
       }
     }
 
-    // `/deepObject/data` -> `deepObject.data`
-    const path = pathSegments.join('.');
-
-    if (!parsedErrors[path]) {
-      parsedErrors[path] = {
-        message: error.message,
-        type: error.keyword,
-      };
+    // A conflicting sibling or parent may be reported later by Ajv.
+    if (pathSegments.length > 1) {
+      const name = pathSegments[pathSegments.length - 1];
+      const numeric = !Number.isNaN(+name);
+      if (numeric || /^(message|type|types|ref|root)$/.test(name)) {
+        pathSegments.pop();
+        const fields = numeric
+          ? (numericFields ??= [])
+          : (metadataFields ??= []);
+        fields.push({ parent: pathSegments.join('.'), name, error });
+        return;
+      }
     }
 
-    if (validateAllFieldCriteria) {
-      const types = parsedErrors[path].types;
-      const messages = types && types[error.keyword];
-
-      parsedErrors[path] = appendErrors(
-        path,
-        validateAllFieldCriteria,
-        parsedErrors,
-        error.keyword,
-        messages
-          ? ([] as string[]).concat(messages as string[], error.message || '')
-          : error.message,
-      ) as FieldError;
-    }
+    addError(pathSegments.join('.'), error);
   };
 
   for (let index = 0; index < ajvErrors.length; index += 1) {
@@ -78,6 +97,20 @@ const parseErrorSchema = (
       reduceError(error);
     }
   }
+
+  // RHF creates an array for numeric segments. Falling back to the parent
+  // when a sibling is named `length` keeps it an object instead.
+  numericFields?.forEach(({ parent, name, error }) => {
+    addError(
+      parsedErrors[`${parent}.length`] ? parent : `${parent}.${name}`,
+      error,
+    );
+  });
+
+  // Never replace a parent's FieldError metadata with a child FieldError.
+  metadataFields?.forEach(({ parent, name, error }) => {
+    addError(parsedErrors[parent] ? parent : `${parent}.${name}`, error);
+  });
 
   return parsedErrors;
 };
