@@ -6,25 +6,22 @@ import type {
   Resolver,
 } from 'react-hook-form';
 import * as t from 'typanion';
+import { parseError } from './parseError';
 
-function parseErrors(errors: string[], parsedErrors: FieldErrors = {}) {
-  return errors.reduce((acc, error) => {
-    const fieldIndex = error.indexOf(':');
+function parseErrors(errors: string[]) {
+  // See the matching comment in the zod resolver's `parseZod3Issues`.
+  const parsedErrors: FieldErrors = Object.create(null);
 
-    // Typanion quotes keys that aren't plain identifiers, for example
-    // `.["first-name"]`, while react-hook-form registers `first-name`.
-    const field = error
-      .slice(0, fieldIndex)
-      .replace(/\.?\["(.*?)"]/g, '.$1')
-      .slice(1);
-    const message = error.slice(fieldIndex + 1).trim();
+  for (const error of errors) {
+    const { field, message } = parseError(error);
 
-    acc[field] = {
-      message,
-    } as FieldError;
+    // Several options of `isOneOf` can fail on the same field, keep the first
+    if (!parsedErrors[field]) {
+      parsedErrors[field] = { message } as FieldError;
+    }
+  }
 
-    return acc;
-  }, parsedErrors);
+  return parsedErrors;
 }
 
 export function typanionResolver<Input extends FieldValues, Context, Output>(

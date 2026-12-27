@@ -165,6 +165,32 @@ describe('typanionResolver', () => {
     });
   });
 
+  it('should report the errors of isOneOf on their fields, also when typanion quotes the names', async () => {
+    const result = await typanionResolver(
+      t.isObject({
+        toString: t.isOneOf([t.isString(), t.isNumber()]),
+        'reply-to': t.isOneOf([
+          t.isObject({ 'e-mail': t.isString() }),
+          t.isObject({
+            'phone:home': t.isOneOf([t.isNumber(), t.isBoolean()]),
+          }),
+        ]),
+      }) as any,
+    )(
+      { toString: false, 'reply-to': { 'e-mail': 1, 'phone:home': 'x' } },
+      undefined,
+      { fields: {}, shouldUseNativeValidation },
+    );
+
+    expect(result.errors).toEqual({
+      toString: { message: 'Expected a string (got false)' },
+      'reply-to': {
+        'e-mail': { message: 'Expected a string (got 1)' },
+        'phone:home': { message: 'Expected a number (got "x")' },
+      },
+    });
+  });
+
   /**
    * Type inference tests
    */
