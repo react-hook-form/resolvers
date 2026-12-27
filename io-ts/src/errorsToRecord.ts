@@ -19,13 +19,15 @@ import arrayToPath from './arrayToPath';
 export type ErrorObject = Record<string, FieldError>;
 export type FieldErrorWithPath = FieldError & { path: string };
 
-const INSTANCE_TYPES_TO_FILTER = [
-  TaggedUnionType,
-  UnionType,
-  IntersectionType,
-  ExactType,
-  RefinementType,
-];
+const INSTANCE_TYPES_TO_FILTER = [TaggedUnionType, UnionType, IntersectionType];
+
+// `exact` and `brand` hand their context over to the codec they wrap, so that
+// codec decides if the next key is a field name or the index of a branch.
+const unwrapType = (type: t.Decoder<any, any>): t.Decoder<any, any> =>
+  type instanceof ExactType || type instanceof RefinementType
+    ? unwrapType(type.type)
+    : type;
+
 const formatErrorPath = (context: t.Context): string =>
   pipe(
     context,
@@ -36,7 +38,7 @@ const formatErrorPath = (context: t.Context): string =>
       const shouldBeFiltered =
         previousContextEntry === undefined ||
         INSTANCE_TYPES_TO_FILTER.some(
-          (type) => previousContextEntry.type instanceof type,
+          (type) => unwrapType(previousContextEntry.type) instanceof type,
         );
 
       return shouldBeFiltered ? Option.none : Option.some(contextEntry);
