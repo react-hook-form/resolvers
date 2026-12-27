@@ -2,6 +2,7 @@ import { renderHook } from '@testing-library/react';
 import { Resolver, SubmitHandler, useForm } from 'react-hook-form';
 import { Type } from 'typebox';
 import { Compile } from 'typebox/compile';
+import { Locale } from 'typebox/system';
 import { typeboxResolver } from '..';
 import { fields, invalidData, schema, validData } from './__fixtures__/data';
 
@@ -109,6 +110,43 @@ describe('typeboxResolver', () => {
             payments: [{ cvc: error('cvc'), expiry: error('expiry') }],
           },
         });
+      }
+    },
+  );
+
+  it.each(['dependencies', 'dependentRequired'])(
+    'should keep different errors of `%s` that share the same message',
+    async (keyword) => {
+      const schema = Type.Object(
+        {
+          card: Type.Optional(Type.String()),
+          cvc: Type.Optional(Type.String()),
+          company: Type.Optional(Type.String()),
+          vat: Type.Optional(Type.String()),
+        },
+        { [keyword]: { card: ['cvc'], company: ['vat'] } },
+      );
+      const error = { message: 'Required', type: keyword };
+
+      Locale.Set(() => 'Required');
+      try {
+        for (const resolver of [
+          typeboxResolver(schema),
+          typeboxResolver(Compile(schema)),
+        ]) {
+          const result = await resolver(
+            { card: '4242', company: 'Acme' },
+            undefined,
+            { fields: {}, shouldUseNativeValidation },
+          );
+
+          expect(result).toEqual({
+            values: {},
+            errors: { cvc: error, vat: error },
+          });
+        }
+      } finally {
+        Locale.Reset();
       }
     },
   );
