@@ -120,7 +120,7 @@ describe('typanionResolver', () => {
       )({ id: false, contact: input } as any, undefined, options),
     ).toEqual({
       errors: {
-        id: { message: 'Expected a number (got false)', ref: undefined },
+        id: { message: 'Expected a string (got false)', ref: undefined },
         contact: contactErrors,
       },
       values: {},
@@ -129,6 +129,30 @@ describe('typanionResolver', () => {
     expect(
       await typanionResolver(contact as any)(input, undefined, options),
     ).toEqual({ errors: contactErrors, values: {} });
+  });
+
+  it('should keep the first error when several errors have the same path', async () => {
+    const getErrors = async (schema: any, values: any) =>
+      (
+        await typanionResolver(schema)(values, undefined, {
+          fields: {},
+          shouldUseNativeValidation,
+        })
+      ).errors;
+
+    // one error for each failed branch, in the order of the branches
+    expect(
+      await getErrors(
+        t.isObject({
+          id: t.isOneOf([t.isString(), t.isNumber()]),
+          toString: t.isOneOf([t.isNumber(), t.isString()]),
+        }),
+        { id: false, toString: false },
+      ),
+    ).toEqual({
+      id: { message: 'Expected a string (got false)', ref: undefined },
+      toString: { message: 'Expected a number (got false)', ref: undefined },
+    });
   });
 
   /**

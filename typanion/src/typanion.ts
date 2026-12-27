@@ -6,21 +6,26 @@ import type {
   Resolver,
 } from 'react-hook-form';
 import * as t from 'typanion';
+import { normalizePath } from './normalizePath';
 
-function parseErrors(errors: string[], parsedErrors: FieldErrors = {}) {
+// Without a prototype, fields such as `toString` do not count as already set
+function parseErrors(
+  errors: string[],
+  parsedErrors: FieldErrors = Object.create(null),
+) {
   return errors.reduce((acc, error) => {
     const fieldIndex = error.indexOf(':');
 
-    // `isOneOf` adds the number of the failed branch to the path, for example
-    // `.contact#2.email`, or `.#2.email` when the whole schema is a union
-    const field = error
-      .slice(1, fieldIndex)
-      .replace(/^(#\d+)+\.|(#\d+)+(?=[.[]|$)/g, '');
+    const field = normalizePath(error.slice(0, fieldIndex));
     const message = error.slice(fieldIndex + 1).trim();
 
-    acc[field] = {
-      message,
-    } as FieldError;
+    // `isOneOf` reports one error for each failed branch. Keep the first one, as
+    // the other resolvers do for several errors on one path.
+    if (!acc[field]) {
+      acc[field] = {
+        message,
+      } as FieldError;
+    }
 
     return acc;
   }, parsedErrors);
