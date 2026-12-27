@@ -27,9 +27,29 @@ export function superstructResolver<Input extends FieldValues, Context, Output>(
     coerce: true;
   },
   resolverOptions?: {
-    raw?: boolean;
+    raw?: false;
   },
 ): Resolver<Input, Context, Output>;
+
+export function superstructResolver<Input extends FieldValues, Context, Output>(
+  schema: Struct<Output, any>,
+  schemaOptions: Omit<Parameters<typeof validate>[2], 'coerce'> & {
+    coerce: true;
+  },
+  resolverOptions: {
+    raw: true;
+  },
+): Resolver<Input, Context, Input>;
+
+export function superstructResolver<Input extends FieldValues, Context, Output>(
+  schema: Struct<Output, any>,
+  schemaOptions: Omit<Parameters<typeof validate>[2], 'coerce'> & {
+    coerce: true;
+  },
+  resolverOptions: {
+    raw?: boolean;
+  },
+): Resolver<Input, Context, Input | Output>;
 
 export function superstructResolver<Input extends FieldValues, Context, Output>(
   schema: Struct<Input, any>,
