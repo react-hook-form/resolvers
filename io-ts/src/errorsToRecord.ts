@@ -8,6 +8,8 @@ import * as t from 'io-ts';
 import {
   ExactType,
   IntersectionType,
+  ReadonlyType,
+  RecursiveType,
   RefinementType,
   TaggedUnionType,
   UnionType,
@@ -21,11 +23,13 @@ export type FieldErrorWithPath = FieldError & { path: string };
 
 const INSTANCE_TYPES_TO_FILTER = [TaggedUnionType, UnionType, IntersectionType];
 
-// `exact` and `brand` hand their context over to the codec they wrap, so that
-// codec decides if the next key is a field name or the index of a branch.
+// These types hand their context over to the codec they wrap, so that codec
+// decides if the next key is a field name or the index of a branch.
+const WRAPPER_TYPES = [ExactType, ReadonlyType, RecursiveType, RefinementType];
+
 const unwrapType = (type: t.Decoder<any, any>): t.Decoder<any, any> =>
-  type instanceof ExactType || type instanceof RefinementType
-    ? unwrapType(type.type)
+  WRAPPER_TYPES.some((wrapper) => type instanceof wrapper)
+    ? unwrapType((type as t.ReadonlyC<t.Any>).type)
     : type;
 
 const formatErrorPath = (context: t.Context): string =>
