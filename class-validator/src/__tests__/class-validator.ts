@@ -1,6 +1,14 @@
 import { Expose, Type } from 'class-transformer';
 import * as classValidator from 'class-validator';
-import { IsDefined, IsNumber, Max, Min } from 'class-validator';
+import {
+  IsDefined,
+  IsNotEmpty,
+  IsNumber,
+  IsString,
+  Max,
+  Min,
+  ValidateNested,
+} from 'class-validator';
 /* eslint-disable no-console, @typescript-eslint/ban-ts-comment */
 import { classValidatorResolver } from '..';
 import { Schema, fields, invalidData, validData } from './__fixtures__/data';
@@ -196,4 +204,69 @@ it('should return from classValidatorResolver with `excludeExtraneousValues` set
 
   expect(result).toEqual({ errors: {}, values: { random: 10 } });
   expect(result.values).toBeInstanceOf(SchemaTest);
+});
+
+describe('objects without validation metadata', () => {
+  class Address {
+    @IsNotEmpty()
+    city: string;
+  }
+
+  const unknownValue = expect.objectContaining({
+    type: 'unknownValue',
+    message: 'an unknown value was passed to the validate function',
+  });
+
+  it('should report a nested object without `@Type` on its field', async () => {
+    class SchemaTest {
+      @ValidateNested()
+      address: Address;
+
+      @ValidateNested({ each: true })
+      others: Address[];
+    }
+
+    const result = await classValidatorResolver(SchemaTest)(
+      { address: { city: '' }, others: [{ city: '' }] },
+      undefined,
+      { fields: {}, shouldUseNativeValidation },
+    );
+
+    expect(result.errors).toEqual({
+      address: unknownValue,
+      others: [unknownValue],
+    });
+  });
+
+  it('should keep the error of the field itself', async () => {
+    class SchemaTest {
+      @IsString()
+      @ValidateNested()
+      address: Address;
+    }
+
+    const result = await classValidatorResolver(SchemaTest)(
+      { address: { city: '' } },
+      undefined,
+      { fields: {}, shouldUseNativeValidation },
+    );
+
+    expect(result.errors).toEqual({
+      address: expect.objectContaining({ type: 'isString' }),
+    });
+  });
+
+  it('should report a class without decorators on the empty path', async () => {
+    class SchemaTest {
+      name: string;
+    }
+
+    const result = await classValidatorResolver(SchemaTest)(
+      { name: 'test' },
+      undefined,
+      { fields: {}, shouldUseNativeValidation },
+    );
+
+    expect(result.errors).toEqual({ '': unknownValue });
+  });
 });

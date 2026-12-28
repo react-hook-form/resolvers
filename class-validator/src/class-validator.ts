@@ -15,13 +15,15 @@ import { FieldErrors, Resolver } from 'react-hook-form';
 function parseErrorSchema(
   errors: ValidationError[],
   validateAllFieldCriteria: boolean,
-  parsedErrors: FieldErrors = {},
+  parsedErrors: FieldErrors = Object.create(null),
   path = '',
 ) {
   return errors.reduce((acc, error) => {
-    const _path = path ? `${path}.${error.property}` : error.property;
+    // An object without metadata, e.g. a nested one without `@Type`, is reported
+    // with no `property`. Keep that error on the object, after its own errors.
+    const _path = [path, error.property].filter(Boolean).join('.');
 
-    if (error.constraints) {
+    if (error.constraints && !acc[_path]) {
       const key = Object.keys(error.constraints)[0];
       acc[_path] = {
         type: key,
