@@ -88,3 +88,19 @@ test('uses the exact field key when names are omitted', () => {
 
   expect(ref.validationMessage).toBe('Enter an address name');
 });
+
+test('prefers the field error when its name matches the parent error message', () => {
+  const ref = document.createElement('input');
+  const fields = {};
+  set(fields, 'contact.message', { name: 'contact.message', ref });
+
+  validateFieldsNatively(
+    {
+      contact: { type: 'custom', message: 'Invalid contact' },
+      'contact.message': { type: 'required', message: 'Enter a message' },
+    },
+    { fields, names: ['contact.message'], shouldUseNativeValidation: true },
+  );
+
+  expect(ref.validationMessage).toBe('Enter a message');
+});

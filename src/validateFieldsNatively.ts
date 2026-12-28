@@ -15,6 +15,7 @@ const setCustomValidity = (
   if (ref && 'reportValidity' in ref) {
     // Yup reports array indices as contacts[0].email, while RHF registers contacts.0.email.
     const error: FieldError | undefined =
+      errors[fieldPath] ??
       get(errors, fieldPath) ??
       errors[fieldPath.replace(/\.(\d+)(?=\.|$)/g, '[$1]')];
     ref.setCustomValidity((error && error.message) || '');
