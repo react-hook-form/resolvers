@@ -100,4 +100,23 @@ describe('errorsToRecord', () => {
       expect(Object.keys(record).sort()).toEqual(['2faCode', 'list[0].1st']);
     },
   );
+
+  it('should keep the first error and list all of them in `types`', () => {
+    const schema = t.type({
+      age: t.number,
+      id: t.union([t.string, t.number]),
+    });
+    const error = assertLeft(schema.decode({ age: 'a', id: true }));
+    const age = { type: 'number', message: 'expected number but got "a"' };
+    const id = { type: 'string', message: 'expected string but got true' };
+
+    expect(errorsToRecord(false)(error)).toEqual({ age, id });
+    expect(errorsToRecord(true)(error)).toEqual({
+      age: { ...age, types: { number: age.message } },
+      id: {
+        ...id,
+        types: { string: id.message, number: 'expected number but got true' },
+      },
+    });
+  });
 });
