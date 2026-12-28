@@ -88,6 +88,33 @@ describe('errorsToRecord', () => {
     }
   });
 
+  it('should not add the branch index of a readonly or recursive type', () => {
+    interface Category {
+      name: string;
+      parent?: Category;
+    }
+    const category: t.Type<Category> = t.recursion('Category', () =>
+      t.intersection([
+        t.type({ name: t.string }),
+        t.partial({ parent: category }),
+      ]),
+    );
+    const schema = t.type({
+      category,
+      contact: t.readonly(
+        t.union([t.type({ email: t.string }), t.type({ phone: t.string })]),
+      ),
+    });
+    const error = assertLeft(
+      schema.decode({ category: { name: 'a', parent: {} }, contact: {} }),
+    );
+    expect(Object.keys(errorsToRecord(false)(error)).sort()).toEqual([
+      'category.parent.name',
+      'contact.email',
+      'contact.phone',
+    ]);
+  });
+
   it.each([false, true])(
     'should keep a field name that starts with a digit (all criteria: %s)',
     (validateAllFieldCriteria) => {
