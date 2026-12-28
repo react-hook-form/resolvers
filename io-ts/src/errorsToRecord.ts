@@ -119,10 +119,7 @@ const concatToSingleError = (
   );
 
 const appendSeveralErrors: SemiGroup.Semigroup<FieldErrorWithPath> = {
-  concat: (a, b) => ({
-    ...b,
-    types: { ...a.types, [a.type]: a.message, [b.type]: b.message },
-  }),
+  concat: (a, b) => ({ ...a, types: { ...a.types, ...b.types } }),
 };
 
 const concatToMultipleErrors = (
@@ -131,7 +128,10 @@ const concatToMultipleErrors = (
   pipe(
     ReadonlyRecord.fromFoldableMap(appendSeveralErrors, ReadonlyArray.Foldable)(
       errors,
-      (error) => [error.path, error],
+      (error) => [
+        error.path,
+        { ...error, types: { [error.type]: error.message } },
+      ],
     ),
     ReadonlyRecord.map((errorWithPath) => {
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
