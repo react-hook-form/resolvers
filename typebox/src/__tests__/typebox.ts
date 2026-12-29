@@ -152,7 +152,7 @@ describe('typeboxResolver', () => {
   );
 
   it.each(['dependencies', 'dependentRequired'])(
-    'should keep the error of `%s` when its parent cannot be found',
+    'should not throw for `%s` when the parent cannot be found',
     async (keyword) => {
       const schema = Type.Object({
         'a/b': Type.Object(
@@ -181,8 +181,11 @@ describe('typeboxResolver', () => {
         errors: {
           a: {
             b: {
-              message: 'must have properties cvc when property card is present',
-              type: keyword,
+              cvc: {
+                message:
+                  'must have properties cvc when property card is present',
+                type: keyword,
+              },
             },
           },
         },
