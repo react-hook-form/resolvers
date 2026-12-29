@@ -10,27 +10,26 @@ import {
   validate,
   validateSync,
 } from 'class-validator';
-import { FieldErrors, Resolver } from 'react-hook-form';
+import { FieldError, FieldErrors, Resolver } from 'react-hook-form';
 
 function parseErrorSchema(
   errors: ValidationError[],
   validateAllFieldCriteria: boolean,
-  parsedErrors: FieldErrors = {},
+  parsedErrors: FieldErrors = Object.create(null),
   path = '',
 ) {
   return errors.reduce((acc, error) => {
-    const _path = path ? `${path}.${error.property}` : error.property;
+    const _path = [path, error.property].filter(Boolean).join('.');
 
     if (error.constraints) {
       const key = Object.keys(error.constraints)[0];
-      acc[_path] = {
+      const _e = (acc[_path] = acc[_path] || {
         type: key,
         message: error.constraints[key],
-      };
+      }) as FieldError;
 
-      const _e = acc[_path];
-      if (validateAllFieldCriteria && _e) {
-        Object.assign(_e, { types: error.constraints });
+      if (validateAllFieldCriteria) {
+        _e.types = Object.assign({}, _e.types, error.constraints);
       }
     }
 

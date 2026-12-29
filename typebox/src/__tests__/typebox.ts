@@ -2,6 +2,7 @@ import { renderHook } from '@testing-library/react';
 import { Resolver, SubmitHandler, useForm } from 'react-hook-form';
 import { Type } from 'typebox';
 import { Compile } from 'typebox/compile';
+import { Locale } from 'typebox/system';
 import { typeboxResolver } from '..';
 import { fields, invalidData, schema, validData } from './__fixtures__/data';
 
@@ -69,6 +70,86 @@ describe('typeboxResolver', () => {
 
     expect(result).toEqual({ errors: {}, values: { id: '3' } });
   });
+
+  it.each(['dependencies', 'dependentRequired'])(
+    'should attach each missing property of `%s` to its own field',
+    async (keyword) => {
+      const schema = Type.Object({
+        payments: Type.Array(
+          Type.Object(
+            {
+              card: Type.Optional(Type.String()),
+              holder: Type.Optional(Type.String()),
+              cvc: Type.Optional(Type.String()),
+              expiry: Type.Optional(Type.String()),
+            },
+            { [keyword]: { card: ['holder', 'cvc', 'expiry'] } },
+          ),
+        ),
+      });
+      const values = { payments: [{ card: '4242', holder: 'Jane' }] };
+      const error = (property: string) => {
+        const message = `must have properties ${property} when property card is present`;
+
+        return { message, type: keyword, types: { [keyword]: message } };
+      };
+
+      for (const resolver of [
+        typeboxResolver(schema),
+        typeboxResolver(Compile(schema)),
+      ]) {
+        const result = await resolver(values, undefined, {
+          fields: {},
+          criteriaMode: 'all',
+          shouldUseNativeValidation,
+        });
+
+        expect(result).toEqual({
+          values: {},
+          errors: {
+            payments: [{ cvc: error('cvc'), expiry: error('expiry') }],
+          },
+        });
+      }
+    },
+  );
+
+  it.each(['dependencies', 'dependentRequired'])(
+    'should keep different errors of `%s` that share the same message',
+    async (keyword) => {
+      const schema = Type.Object(
+        {
+          card: Type.Optional(Type.String()),
+          cvc: Type.Optional(Type.String()),
+          company: Type.Optional(Type.String()),
+          vat: Type.Optional(Type.String()),
+        },
+        { [keyword]: { card: ['cvc'], company: ['vat'] } },
+      );
+      const error = { message: 'Required', type: keyword };
+
+      Locale.Set(() => 'Required');
+      try {
+        for (const resolver of [
+          typeboxResolver(schema),
+          typeboxResolver(Compile(schema)),
+        ]) {
+          const result = await resolver(
+            { card: '4242', company: 'Acme' },
+            undefined,
+            { fields: {}, shouldUseNativeValidation },
+          );
+
+          expect(result).toEqual({
+            values: {},
+            errors: { cvc: error, vat: error },
+          });
+        }
+      } finally {
+        Locale.Reset();
+      }
+    },
+  );
 
   /**
    * Type inference tests
