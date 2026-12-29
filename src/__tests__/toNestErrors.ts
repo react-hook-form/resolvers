@@ -605,3 +605,24 @@ test('does not rescan every field name for each error in a large field array', (
   // every error would take about 2 * rows * rows (180,000) calls here.
   expect(replaceCalls).toBeLessThan(20 * rows);
 });
+
+test('adds field refs without mutating a shared resolver error', () => {
+  const error = Object.freeze({ type: 'required', message: 'Required' });
+  const first = { name: 'first' };
+  const second = { name: 'second' };
+
+  const result = toNestErrors(
+    { first: error, second: error },
+    {
+      fields: {
+        first: { name: 'first', ref: first },
+        second: { name: 'second', ref: second },
+      },
+      shouldUseNativeValidation: false,
+    },
+  );
+
+  expect(result.first).toEqual({ ...error, ref: first });
+  expect(result.second).toEqual({ ...error, ref: second });
+  expect(error).not.toHaveProperty('ref');
+});
