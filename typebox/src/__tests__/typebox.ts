@@ -151,6 +151,45 @@ describe('typeboxResolver', () => {
     },
   );
 
+  it.each(['dependencies', 'dependentRequired'])(
+    'should keep the error of `%s` when its parent cannot be found',
+    async (keyword) => {
+      const schema = Type.Object({
+        'a/b': Type.Object(
+          {
+            card: Type.Optional(Type.String()),
+            cvc: Type.Optional(Type.String()),
+          },
+          { [keyword]: { card: ['cvc'] } },
+        ),
+      });
+      const values = { 'a/b': { card: '4242' } };
+      const validator = Compile(schema);
+      // Older TypeBox versions don't escape `/` in the instance path
+      const errors = validator
+        .Errors(values)
+        .map((error) => ({ ...error, instancePath: '/a/b' }));
+      vi.spyOn(validator, 'Errors').mockReturnValue(errors);
+
+      const result = await typeboxResolver(validator)(values, undefined, {
+        fields: {},
+        shouldUseNativeValidation,
+      });
+
+      expect(result).toEqual({
+        values: {},
+        errors: {
+          a: {
+            b: {
+              message: 'must have properties cvc when property card is present',
+              type: keyword,
+            },
+          },
+        },
+      });
+    },
+  );
+
   /**
    * Type inference tests
    */

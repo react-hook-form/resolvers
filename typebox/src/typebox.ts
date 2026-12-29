@@ -53,7 +53,18 @@ function expandMissingPropertyErrors(
       }
 
       // Unlike `required`, the error also lists the properties that are present
-      const parent = Value.Pointer.Get(values, error.instancePath);
+      const parent = error.instancePath
+        .split('/')
+        .slice(1)
+        .map((segment) => segment.replace(/~1/g, '/').replace(/~0/g, '~'))
+        .reduce<any>((value, key) => value?.[key], values);
+
+      // Older TypeBox versions don't escape `/` and `~` in the path, so the
+      // parent may not be found; keep the error as reported
+      if (typeof parent !== 'object' || parent === null) {
+        return [error];
+      }
+
       return toFieldErrors(
         error,
         'dependencies',

@@ -21,16 +21,20 @@ function parseErrorSchema(
   return errors.reduce((acc, error) => {
     const _path = [path, error.property].filter(Boolean).join('.');
 
-    if (error.constraints && !acc[_path]) {
-      const key = Object.keys(error.constraints)[0];
-      acc[_path] = {
-        type: key,
-        message: error.constraints[key],
-      };
+    if (error.constraints) {
+      if (!acc[_path]) {
+        const key = Object.keys(error.constraints)[0];
+        acc[_path] = {
+          type: key,
+          message: error.constraints[key],
+        };
+      }
 
       const _e = acc[_path];
       if (validateAllFieldCriteria && _e) {
-        Object.assign(_e, { types: error.constraints });
+        // An object without metadata reports `unknownValue` on the same path as
+        // the field's own error, so keep the constraints of both
+        Object.assign(_e, { types: { ..._e.types, ...error.constraints } });
       }
     }
 

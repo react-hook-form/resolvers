@@ -256,6 +256,31 @@ describe('objects without validation metadata', () => {
     });
   });
 
+  it('should keep the constraints of both errors when `criteriaMode` is `all`', async () => {
+    class SchemaTest {
+      @IsString()
+      @ValidateNested()
+      address: Address;
+    }
+
+    const result = await classValidatorResolver(SchemaTest)(
+      { address: { city: '' } } as SchemaTest,
+      undefined,
+      { fields: {}, criteriaMode: 'all', shouldUseNativeValidation: false },
+    );
+
+    expect(result.errors).toEqual({
+      address: {
+        type: 'isString',
+        message: 'address must be a string',
+        types: {
+          isString: 'address must be a string',
+          unknownValue: 'an unknown value was passed to the validate function',
+        },
+      },
+    });
+  });
+
   it('should report a class without decorators on the empty path', async () => {
     class SchemaTest {
       name: string;
