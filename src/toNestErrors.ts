@@ -28,9 +28,10 @@ export const toNestErrors = <TFieldValues extends FieldValues>(
     // Radio/checkbox fields keep a placeholder `ref` (`{ name, type }`) and
     // store the actual DOM elements in `refs`, matching react-hook-form's
     // own `validateField` behavior for built-in validation.
-    const error = Object.assign(errors[path] || {}, {
+    const error = {
+      ...errors[path],
       ref: field && field.refs ? field.refs[0] : field && field.ref,
-    });
+    };
 
     if (fieldArrayPaths.has(escapeBrackets(path))) {
       const fieldArrayErrors = Object.assign({}, get(fieldErrors, path));
