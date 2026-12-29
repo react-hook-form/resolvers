@@ -249,6 +249,108 @@ describe('yupResolver', () => {
     });
   });
 
+  it.each(['contacts.1.email', 'contacts[1].email', 'contacts[1]["email"]'])(
+    'collects both errors when a custom test reports %s (#960)',
+    async (path) => {
+      const schema = yup.object({
+        contacts: yup
+          .array()
+          .of(yup.object({ email: yup.string().email('Bad email') }))
+          .test(
+            'unique',
+            'Duplicate',
+            (rows, ctx) =>
+              rows?.[0]?.email !== rows?.[1]?.email ||
+              ctx.createError({ path }),
+          ),
+      });
+
+      const { errors } = await yupResolver(schema)(
+        { contacts: [{ email: 'bad' }, { email: 'bad' }] },
+        undefined,
+        {
+          fields: {},
+          names: ['contacts.0.email', 'contacts.1.email'],
+          criteriaMode: 'all',
+          shouldUseNativeValidation,
+        },
+      );
+
+      expect(errors.contacts?.[1]?.email).toEqual({
+        type: 'email',
+        message: 'Bad email',
+        types: { email: 'Bad email', unique: 'Duplicate' },
+      });
+    },
+  );
+
+  it('keeps the first error when a dot path precedes a bracket path', async () => {
+    const schema = yup
+      .object()
+      .test('first', 'First', (_, ctx) =>
+        ctx.createError({ path: 'contacts.0.email' }),
+      )
+      .test('second', 'Second', (_, ctx) =>
+        ctx.createError({ path: 'contacts[0].email' }),
+      );
+
+    const { errors } = await yupResolver(schema)({}, undefined, {
+      fields: {},
+      criteriaMode: 'firstError',
+      shouldUseNativeValidation,
+    });
+
+    expect(errors).toEqual({
+      contacts: [{ email: { type: 'first', message: 'First' } }],
+    });
+  });
+
+  it('keeps the child error when the parent uses a quoted key', async () => {
+    const schema = yup
+      .object({
+        a: yup.object({
+          b: yup.object({ c: yup.string().required('Required') }),
+        }),
+      })
+      .test('parent', 'Invalid group', (_, ctx) =>
+        ctx.createError({ path: 'a["b"]' }),
+      );
+
+    const { errors } = await yupResolver(schema)(
+      { a: { b: { c: '' } } },
+      undefined,
+      {
+        fields: {},
+        names: ['a.b.c'],
+        shouldUseNativeValidation,
+      },
+    );
+
+    expect(errors.a?.b?.message).toBe('Invalid group');
+    expect(errors.a?.b?.c?.message).toBe('Required');
+  });
+
+  it.each([
+    ['groups[0].contacts.1.email', 'groups.0.contacts.1.email'],
+    ["groups[0]['contacts'].1.email", 'groups.0.contacts.1.email'],
+    ['contacts["x[1].email"]', 'contacts["x[1].email"]'],
+    ['contacts[home].email', 'contacts[home].email'],
+    ['contacts.x[1]y', 'contacts.x[1]y'],
+  ])('sets the native message for %s', async (path, name) => {
+    const ref = document.createElement('input');
+    const schema = yup
+      .object({ groups: yup.array(), contacts: yup.array() })
+      .test('custom', 'Invalid', (_, ctx) => ctx.createError({ path }));
+
+    await yupResolver(schema)({}, undefined, {
+      fields: { [name]: { name, ref } },
+      names: [name],
+      shouldUseNativeValidation: true,
+    });
+
+    expect(ref.validationMessage).toBe('Invalid');
+  });
+
   it("should merge default yup resolver options with yup's options", async () => {
     const validateSpy = vi.spyOn(schema, 'validate');
 

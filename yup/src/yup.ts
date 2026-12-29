@@ -7,6 +7,23 @@ import {
 } from 'react-hook-form';
 import * as Yup from 'yup';
 
+function normalizePath(path: string) {
+  if (!path.includes('[')) {
+    return path;
+  }
+
+  // Group Yup array indices and simple quoted keys by RHF's dot path.
+  const normalized = path
+    .replace(/\[(\d+)\](?=\.|\[|$)/g, '.$1')
+    .replace(/\[(["'])([a-zA-Z_$][\w$]*)\1\](?=\.|\[|$)/g, '.$2');
+
+  // Leave the entire path intact if a literal key such as ["x[1].y"] remains.
+  if (normalized.includes('[')) {
+    return path;
+  }
+  return path.startsWith('[') ? normalized.slice(1) : normalized;
+}
+
 function parseErrorSchema(
   error: Yup.ValidationError,
   validateAllFieldCriteria: boolean,
@@ -22,7 +39,7 @@ function parseErrorSchema(
   return issues.reduce<Record<string, FieldError>>((previous, error) => {
     // A pathless ValidationError represents the form-level error, just as
     // Yup's ordinary object-level checks report the empty path.
-    const path = error.path ?? '';
+    const path = normalizePath(error.path ?? '');
     if (!previous[path]) {
       previous[path] = { message: error.message, type: error.type! };
     }
