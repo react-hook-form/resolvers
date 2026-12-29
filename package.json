@@ -345,7 +345,7 @@
     "io-ts": "^2.0.0",
     "joi": "^17.0.0 || ^18.0.0",
     "nope-validator": ">=0.12.0",
-    "react-hook-form": "^7.55.0",
+    "react-hook-form": "^7.55.0 || ^8.0.0-0",
     "superstruct": ">=0.12.0",
     "typanion": "^3.3.2",
     "typebox": "^1.0.0",
