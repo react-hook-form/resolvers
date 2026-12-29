@@ -165,7 +165,6 @@ describe('typeboxResolver', () => {
       });
       const values = { 'a/b': { card: '4242' } };
       const validator = Compile(schema);
-      // Older TypeBox versions don't escape `/` in the instance path
       const errors = validator
         .Errors(values)
         .map((error) => ({ ...error, instancePath: '/a/b' }));

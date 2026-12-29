@@ -10,7 +10,7 @@ import {
   validate,
   validateSync,
 } from 'class-validator';
-import { FieldErrors, Resolver } from 'react-hook-form';
+import { FieldError, FieldErrors, Resolver } from 'react-hook-form';
 
 function parseErrorSchema(
   errors: ValidationError[],
@@ -22,19 +22,14 @@ function parseErrorSchema(
     const _path = [path, error.property].filter(Boolean).join('.');
 
     if (error.constraints) {
-      if (!acc[_path]) {
-        const key = Object.keys(error.constraints)[0];
-        acc[_path] = {
-          type: key,
-          message: error.constraints[key],
-        };
-      }
+      const key = Object.keys(error.constraints)[0];
+      const _e = (acc[_path] = acc[_path] || {
+        type: key,
+        message: error.constraints[key],
+      }) as FieldError;
 
-      const _e = acc[_path];
-      if (validateAllFieldCriteria && _e) {
-        // An object without metadata reports `unknownValue` on the same path as
-        // the field's own error, so keep the constraints of both
-        Object.assign(_e, { types: { ..._e.types, ...error.constraints } });
+      if (validateAllFieldCriteria) {
+        _e.types = Object.assign({}, _e.types, error.constraints);
       }
     }
 

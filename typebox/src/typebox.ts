@@ -53,7 +53,6 @@ function expandMissingPropertyErrors(
       }
 
       // Unlike `required`, the error also lists the properties that are present
-      // (`Object()` because older TypeBox versions can report an unescaped path)
       const parent = Object(Value.Pointer.Get(values, error.instancePath));
       return toFieldErrors(
         error,
