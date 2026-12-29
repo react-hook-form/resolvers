@@ -53,19 +53,24 @@ function parseZod3Issues(
     const { code, message, path } = error;
     const _path = path.join('.');
 
+    // Put the union member that came closest to matching (fewest issues) first,
+    // rather than always the first member — the first member isn't necessarily
+    // the one the input was meant for. This also makes its errors win when
+    // several members report the same field.
+    const unionErrors =
+      'unionErrors' in error
+        ? error.unionErrors
+            .slice()
+            .sort((a, b) => a.errors.length - b.errors.length)
+        : [];
+
     if (!errors[_path]) {
       if ('unionErrors' in error) {
-        // Surface the error from whichever union member came closest to
-        // matching (fewest issues), rather than always the first member —
-        // the first member isn't necessarily the one the input was meant for.
-        const closestUnionError = error.unionErrors.reduce(
-          (closest, current) =>
-            current.errors.length < closest.errors.length ? current : closest,
-        );
+        const closestUnionError = unionErrors[0];
         // Fall back to the union issue's own message/code if the closest
         // member somehow has no issues of its own (shouldn't happen, but
         // avoids ever throwing on an unexpected/malformed union shape).
-        const unionError = closestUnionError.errors[0];
+        const unionError = closestUnionError?.errors[0];
 
         errors[_path] = {
           message: unionError?.message ?? message,
@@ -76,11 +81,9 @@ function parseZod3Issues(
       }
     }
 
-    if ('unionErrors' in error) {
-      error.unionErrors.forEach((unionError) =>
-        unionError.errors.forEach((e) => zodErrors.push(e)),
-      );
-    }
+    unionErrors.forEach((unionError) =>
+      unionError.errors.forEach((e) => zodErrors.push(e)),
+    );
 
     if (validateAllFieldCriteria) {
       const types = errors[_path].types;
@@ -126,14 +129,15 @@ function parseZod4Issues(
       continue;
     }
 
+    // Closest union member first, see the matching comment in `parseZod3Issues`.
+    const branches =
+      error.code === 'invalid_union'
+        ? error.errors.slice().sort((a, b) => a.length - b.length)
+        : [];
+
     if (!errors[_path]) {
-      if (error.code === 'invalid_union' && error.errors.length > 0) {
-        // Surface the error from whichever union member came closest to
-        // matching (fewest issues), rather than always the first member —
-        // the first member isn't necessarily the one the input was meant for.
-        const closestBranch = error.errors.reduce((closest, branch) =>
-          branch.length < closest.length ? branch : closest,
-        );
+      if (branches.length > 0) {
+        const closestBranch = branches[0];
         // Fall back to the union issue's own message/code if the closest
         // branch somehow has no issues of its own (shouldn't happen — a
         // 0-issue branch means that branch matched — but this guarantees we
@@ -150,13 +154,11 @@ function parseZod4Issues(
       }
     }
 
-    if (error.code === 'invalid_union') {
-      error.errors.forEach((unionError) =>
-        unionError.forEach((e) =>
-          zodErrors.push({ ...e, path: [...error.path, ...e.path] }),
-        ),
-      );
-    }
+    branches.forEach((branch) =>
+      branch.forEach((e) =>
+        zodErrors.push({ ...e, path: [...error.path, ...e.path] }),
+      ),
+    );
 
     if (validateAllFieldCriteria) {
       const types = errors[_path].types;
