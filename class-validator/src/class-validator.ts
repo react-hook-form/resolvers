@@ -19,8 +19,6 @@ function parseErrorSchema(
   path = '',
 ) {
   return errors.reduce((acc, error) => {
-    // An object without metadata, e.g. a nested one without `@Type`, is reported
-    // with no `property`. Keep that error on the object, after its own errors.
     const _path = [path, error.property].filter(Boolean).join('.');
 
     if (error.constraints && !acc[_path]) {
