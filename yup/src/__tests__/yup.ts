@@ -136,6 +136,119 @@ describe('yupResolver', () => {
     expect(result).toMatchSnapshot();
   });
 
+  it.each(['async', 'sync'] as const)(
+    'should report pathless custom validation errors on the empty path in %s mode',
+    async (mode) => {
+      const schema = yup
+        .object({
+          name: yup.string().required('name is required'),
+        })
+        .test(
+          'global',
+          'invalid form',
+          (value) =>
+            new yup.ValidationError('invalid form', value, undefined, 'global'),
+        );
+
+      const result = await yupResolver(schema, undefined, { mode })(
+        { name: '' },
+        undefined,
+        { fields: {}, shouldUseNativeValidation },
+      );
+
+      expect(result).toEqual({
+        values: {},
+        errors: {
+          name: {
+            type: 'required',
+            message: 'name is required',
+            ref: undefined,
+          },
+          '': {
+            type: 'global',
+            message: 'invalid form',
+            ref: undefined,
+          },
+        },
+      });
+    },
+  );
+
+  it('should keep pathless errors separate from a field literally named undefined', async () => {
+    const schema = yup
+      .object({
+        undefined: yup.string().required('field is required'),
+      })
+      .test(
+        'global',
+        'invalid form',
+        (value) =>
+          new yup.ValidationError('invalid form', value, undefined, 'global'),
+      )
+      .test(
+        'another',
+        'another error',
+        (value) =>
+          new yup.ValidationError('another error', value, undefined, 'another'),
+      );
+
+    const result = await yupResolver(schema)({ undefined: '' }, undefined, {
+      fields: {},
+      criteriaMode: 'all',
+      shouldUseNativeValidation,
+    });
+
+    expect(result).toEqual({
+      values: {},
+      errors: {
+        undefined: {
+          type: 'required',
+          message: 'field is required',
+          types: { required: 'field is required' },
+          ref: undefined,
+        },
+        '': {
+          type: 'global',
+          message: 'invalid form',
+          types: { global: 'invalid form', another: 'another error' },
+          ref: undefined,
+        },
+      },
+    });
+  });
+
+  it('should keep nested field errors when a yup.test on their object fails', async () => {
+    const result = await yupResolver(
+      yup.object({
+        user: yup
+          .object({
+            name: yup.string().required('name is required'),
+            email: yup.string(),
+          })
+          .test('user', 'user is invalid', () => false),
+      }),
+    )({ user: { name: '', email: '' } }, undefined, {
+      fields: {},
+      shouldUseNativeValidation,
+    });
+
+    expect(result).toEqual({
+      values: {},
+      errors: {
+        user: {
+          type: 'user',
+          message: 'user is invalid',
+          ref: undefined,
+          name: {
+            type: 'required',
+            message: 'name is required',
+            ref: undefined,
+          },
+        },
+      },
+    });
+  });
+
   it("should merge default yup resolver options with yup's options", async () => {
     const validateSpy = vi.spyOn(schema, 'validate');
 
@@ -147,6 +260,17 @@ describe('yupResolver', () => {
     expect(validateSpy.mock.calls[0][1]).toEqual(
       expect.objectContaining({ stripUnknown: true, abortEarly: false }),
     );
+  });
+
+  it('should report the error when abortEarly is true', async () => {
+    const result = await yupResolver(schema, { abortEarly: true })(
+      invalidData,
+      undefined,
+      { fields, shouldUseNativeValidation },
+    );
+
+    expect(result.values).toEqual({});
+    expect(Object.keys(result.errors)).toHaveLength(1);
   });
 
   it('should throw an error without inner property', async () => {

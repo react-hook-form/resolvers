@@ -45,9 +45,9 @@ exports[`ioTsResolver > should return all the errors from ioTsResolver when vali
 {
   "errors": {
     "animal": {
-      "message": "expected "snake" but got ["dog"]",
+      "message": "expected string but got ["dog"]",
       "ref": undefined,
-      "type": ""snake"",
+      "type": "string",
       "types": {
         ""bird"": "expected "bird" but got ["dog"]",
         ""snake"": "expected "snake" but got ["dog"]",
@@ -61,6 +61,9 @@ exports[`ioTsResolver > should return all the errors from ioTsResolver when vali
           "message": "this id is very important but you passed: string(1)",
           "ref": undefined,
           "type": "number",
+          "types": {
+            "number": "this id is very important but you passed: string(1)",
+          },
         },
       },
     ],
@@ -71,6 +74,9 @@ exports[`ioTsResolver > should return all the errors from ioTsResolver when vali
         "message": "expected number but got "3"",
         "ref": undefined,
         "type": "number",
+        "types": {
+          "number": "expected number but got "3"",
+        },
       },
     ],
     "vehicles": [
@@ -80,6 +86,9 @@ exports[`ioTsResolver > should return all the errors from ioTsResolver when vali
           "message": "expected number but got undefined",
           "ref": undefined,
           "type": "number",
+          "types": {
+            "number": "expected number but got undefined",
+          },
         },
       },
     ],

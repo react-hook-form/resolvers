@@ -1,3 +1,5 @@
+import { runInNewContext } from 'node:vm';
+import { StandardSchemaV1 } from '@standard-schema/spec';
 import { renderHook } from '@testing-library/react';
 import { Resolver, SubmitHandler, useForm } from 'react-hook-form';
 import { z } from 'zod/v3';
@@ -33,6 +35,28 @@ describe('standardSchemaResolver', () => {
     );
 
     expect(result).toMatchSnapshot();
+  });
+
+  it('should await validation promises from another realm', async () => {
+    const failure: StandardSchemaV1.FailureResult = {
+      issues: [{ message: 'Invalid email', path: ['email'] }],
+    };
+    const validation: Promise<StandardSchemaV1.FailureResult> = runInNewContext(
+      'Promise.resolve(failure)',
+      { failure },
+    );
+    expect(validation).not.toBeInstanceOf(Promise);
+
+    const result = await standardSchemaResolver({
+      '~standard': {
+        version: 1,
+        vendor: 'custom',
+        validate: () => validation,
+      },
+    })(invalidData, undefined, { fields, shouldUseNativeValidation });
+
+    expect(result.values).toEqual({});
+    expect(result.errors.email?.message).toBe('Invalid email');
   });
 
   it('should return all the errors from standardSchemaResolver when validation fails with `validateAllFieldCriteria` set to true', async () => {

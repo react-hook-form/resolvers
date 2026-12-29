@@ -35,6 +35,17 @@ describe('zodResolver', () => {
     expect(result).toMatchSnapshot();
   });
 
+  it('preserves union issues when a rejected parse is reused', async () => {
+    const parsed = schema.parseAsync(invalidData);
+    vi.spyOn(schema, 'parseAsync').mockReturnValue(parsed);
+    const resolve = zodResolver(schema);
+    const options = { fields, shouldUseNativeValidation };
+
+    const first = await resolve(invalidData, undefined, options);
+    expect(first.errors.accessToken).toBeDefined();
+    expect(await resolve(invalidData, undefined, options)).toEqual(first);
+  });
+
   it('should return a single error from zodResolver when validation fails', async () => {
     const result = await zodResolver(schema)(invalidData, undefined, {
       fields,

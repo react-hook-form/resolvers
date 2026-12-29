@@ -1,4 +1,4 @@
-import { Field, FieldError, InternalFieldName } from 'react-hook-form';
+import { Field, FieldError, InternalFieldName, get } from 'react-hook-form';
 import { toNestErrors } from '../toNestErrors';
 
 const flatObject: Record<string, FieldError> = {
@@ -346,6 +346,137 @@ test('ensures consistent ordering when a field array has a root error and an err
   });
 });
 
+test('keeps nested field errors when an object-level error follows them', () => {
+  const options = {
+    fields: {
+      user: {
+        name: { name: 'user.name', ref: { name: 'user.name' } },
+        age: { name: 'user.age', ref: { name: 'user.age' } },
+      },
+    } as any as Record<InternalFieldName, Field['_f']>,
+    names: ['user.name', 'user.age'],
+    shouldUseNativeValidation: false,
+  };
+  const nameError = { type: 'required', message: 'name is required' };
+  const ageError = { type: 'required', message: 'age is required' };
+  const userError = { type: 'custom', message: 'user is invalid' };
+
+  const childrenFirst = toNestErrors(
+    {
+      'user.name': { ...nameError },
+      'user.age': { ...ageError },
+      user: { ...userError },
+    },
+    options,
+  );
+  const parentFirst = toNestErrors(
+    {
+      user: { ...userError },
+      'user.name': { ...nameError },
+      'user.age': { ...ageError },
+    },
+    options,
+  );
+
+  expect(childrenFirst).toEqual({
+    user: {
+      ...userError,
+      ref: undefined,
+      name: { ...nameError, ref: { name: 'user.name' } },
+      age: { ...ageError, ref: { name: 'user.age' } },
+    },
+  });
+  expect(childrenFirst).toEqual(parentFirst);
+});
+
+test.each([
+  ['message', { message: 'user is invalid' }],
+  ['types', { types: { custom: 'user is invalid', min: 'too short' } }],
+  ['ref', {}],
+])(
+  'keeps a child field error called "%s" in either error order',
+  (name, metadata) => {
+    const userRef = { name: 'user' };
+    const childRef = { name: `user.${name}` };
+    const options = {
+      fields: {
+        user: {
+          ref: userRef,
+          [name]: { name: `user.${name}`, ref: childRef },
+        },
+      } as any as Record<InternalFieldName, Field['_f']>,
+      names: ['user', `user.${name}`],
+      shouldUseNativeValidation: false,
+    };
+    const parentError = { type: 'custom', ...metadata };
+    const childError = { type: 'required', message: 'child is required' };
+
+    const parentFirst = toNestErrors(
+      {
+        user: { ...parentError },
+        [`user.${name}`]: { ...childError },
+      },
+      options,
+    );
+    const childFirst = toNestErrors(
+      {
+        [`user.${name}`]: { ...childError },
+        user: { ...parentError },
+      },
+      options,
+    );
+
+    expect(childFirst).toEqual(parentFirst);
+    expect((childFirst as any).user[name]).toEqual({
+      ...childError,
+      ref: childRef,
+    });
+  },
+);
+
+test.each([
+  ['items[0]', 'items[0].name'],
+  ['account', 'account.2faCode'],
+  ['user["profile"]', 'user["profile"].name'],
+])(
+  'keeps nested errors when "%s" is reported after "%s"',
+  (parentPath, childPath) => {
+    const childError = { type: 'required', message: 'name is required' };
+    const parentError = { type: 'custom', message: 'invalid' };
+
+    const result = toNestErrors(
+      {
+        [childPath]: { ...childError },
+        [parentPath]: { ...parentError },
+      },
+      { fields: {}, shouldUseNativeValidation: false },
+    );
+
+    expect(get(result, childPath)).toEqual({
+      ...childError,
+      ref: undefined,
+    });
+    expect(get(result, parentPath)).toMatchObject(parentError);
+  },
+);
+
+test('distinguishes array indices from field names starting with digits', () => {
+  const result = toNestErrors(
+    {
+      accounts: { type: 'min' },
+      'accounts.12': { type: 'custom' },
+    },
+    {
+      fields: {},
+      names: ['accounts.12.2faCode'],
+      shouldUseNativeValidation: false,
+    },
+  );
+
+  expect(get(result, 'accounts.root.type')).toBe('min');
+  expect(get(result, 'accounts.12.type')).toBe('custom');
+});
+
 test('does not throw SyntaxError for field names containing regex metacharacters', () => {
   expect(() =>
     toNestErrors(
@@ -443,4 +574,55 @@ test('should correctly validate object with special characters', () => {
       ref: { name: '[array-2]' },
     },
   });
+});
+
+test('does not rescan every field name for each error in a large field array', () => {
+  const rows = 300;
+  const names: InternalFieldName[] = [];
+  const errors: Record<string, FieldError> = {};
+  for (let i = 0; i < rows; i++) {
+    names.push(`items.${i}.name`);
+    errors[`items.${i}.name`] = { type: 'required', message: 'required' };
+  }
+  errors.items = { type: 'min', message: 'too many items' };
+
+  const replace = vi.spyOn(String.prototype, 'replace');
+  const result = toNestErrors(errors, {
+    names: ['items', ...names],
+    fields: {},
+    shouldUseNativeValidation: false,
+  });
+  const replaceCalls = replace.mock.calls.length;
+  replace.mockRestore();
+
+  expect(result.items?.root).toEqual({
+    type: 'min',
+    message: 'too many items',
+    ref: undefined,
+  });
+  expect((result.items as any)[rows - 1].name.message).toBe('required');
+  // Linear in the number of names and errors: rescanning every name for
+  // every error would take about 2 * rows * rows (180,000) calls here.
+  expect(replaceCalls).toBeLessThan(20 * rows);
+});
+
+test('adds field refs without mutating a shared resolver error', () => {
+  const error = Object.freeze({ type: 'required', message: 'Required' });
+  const first = { name: 'first' };
+  const second = { name: 'second' };
+
+  const result = toNestErrors(
+    { first: error, second: error },
+    {
+      fields: {
+        first: { name: 'first', ref: first },
+        second: { name: 'second', ref: second },
+      },
+      shouldUseNativeValidation: false,
+    },
+  );
+
+  expect(result.first).toEqual({ ...error, ref: first });
+  expect(result.second).toEqual({ ...error, ref: second });
+  expect(error).not.toHaveProperty('ref');
 });

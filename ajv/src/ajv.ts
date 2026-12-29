@@ -1,5 +1,5 @@
 import { toNestErrors, validateFieldsNatively } from '@hookform/resolvers';
-import Ajv, { DefinedError } from 'ajv';
+import Ajv, { DefinedError, ValidationError } from 'ajv';
 import ajvErrors from 'ajv-errors';
 import addFormats from 'ajv-formats';
 import { FieldError, appendErrors } from 'react-hook-form';
@@ -21,8 +21,8 @@ const parseErrorSchema = (
       .slice(1)
       .map((segment) => segment.replace(/~1/g, '/').replace(/~0/g, '~'));
 
-    // Ajv will return empty instancePath when require error
-    if (error.keyword === 'required') {
+    // Both keywords report the parent object in instancePath.
+    if (error.keyword === 'required' || error.keyword === 'dependencies') {
       pathSegments.push(error.params.missingProperty);
     }
 
@@ -117,9 +117,21 @@ export const ajvResolver: Resolver =
     // clone keeps those mutations from leaking into react-hook-form's
     // internal form values, which are passed in by reference.
     const parsedValues = structuredClone(values);
-    const valid = validate(parsedValues);
+    let valid;
+    let errors;
+    try {
+      valid = await validate(parsedValues);
+      errors = validate.errors;
+    } catch (error) {
+      if (!(error instanceof ValidationError)) {
+        throw error;
+      }
+      errors = error.errors;
+    }
 
-    options.shouldUseNativeValidation && validateFieldsNatively({}, options);
+    if (valid && options.shouldUseNativeValidation) {
+      validateFieldsNatively({}, options);
+    }
 
     return valid
       ? { values: parsedValues, errors: {} }
@@ -127,7 +139,7 @@ export const ajvResolver: Resolver =
           values: {},
           errors: toNestErrors(
             parseErrorSchema(
-              validate.errors as DefinedError[],
+              errors as DefinedError[],
               !options.shouldUseNativeValidation &&
                 options.criteriaMode === 'all',
             ),

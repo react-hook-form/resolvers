@@ -7,43 +7,43 @@ import {
 } from 'react-hook-form';
 import * as Yup from 'yup';
 
-/**
- * Why `path!` ? because it could be `undefined` in some case
- * https://github.com/jquense/yup#validationerrorerrors-string--arraystring-value-any-path-string
- */
 function parseErrorSchema(
   error: Yup.ValidationError,
   validateAllFieldCriteria: boolean,
 ) {
   // A null-prototype accumulator avoids false-positive hits from inherited
   // members (e.g. `toString`, `constructor`) when a field is named after
-  // one of them — a plain `{}` would make `!previous[error.path!]`
+  // one of them — a plain `{}` would make `!previous[path]`
   // truthy-skip those paths and silently drop their errors.
-  return (error.inner || []).reduce<Record<string, FieldError>>(
-    (previous, error) => {
-      if (!previous[error.path!]) {
-        previous[error.path!] = { message: error.message, type: error.type! };
-      }
+  // With `abortEarly: true` Yup reports the first failure on the error itself
+  // and leaves `inner` empty.
+  const issues = error.inner && error.inner.length ? error.inner : [error];
 
-      if (validateAllFieldCriteria) {
-        const types = previous[error.path!].types;
-        const messages = types && types[error.type!];
+  return issues.reduce<Record<string, FieldError>>((previous, error) => {
+    // A pathless ValidationError represents the form-level error, just as
+    // Yup's ordinary object-level checks report the empty path.
+    const path = error.path ?? '';
+    if (!previous[path]) {
+      previous[path] = { message: error.message, type: error.type! };
+    }
 
-        previous[error.path!] = appendErrors(
-          error.path!,
-          validateAllFieldCriteria,
-          previous,
-          error.type!,
-          messages
-            ? ([] as string[]).concat(messages as string[], error.message)
-            : error.message,
-        ) as FieldError;
-      }
+    if (validateAllFieldCriteria) {
+      const types = previous[path].types;
+      const messages = types && types[error.type!];
 
-      return previous;
-    },
-    Object.create(null),
-  );
+      previous[path] = appendErrors(
+        path,
+        validateAllFieldCriteria,
+        previous,
+        error.type!,
+        messages
+          ? ([] as string[]).concat(messages as string[], error.message)
+          : error.message,
+      ) as FieldError;
+    }
+
+    return previous;
+  }, Object.create(null));
 }
 
 export function yupResolver<Input extends FieldValues, Context, Output>(

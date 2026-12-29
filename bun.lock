@@ -9,7 +9,6 @@
       },
       "devDependencies": {
         "@biomejs/biome": "^1.9.4",
-        "@sinclair/typebox": "^0.34.52",
         "@standard-schema/spec": "^1.1.0",
         "@testing-library/dom": "^10.4.1",
         "@testing-library/jest-dom": "^6.10.0",
@@ -24,7 +23,7 @@
         "@vitejs/plugin-react": "^4.7.0",
         "ajv": "^8.20.0",
         "ajv-errors": "^3.0.0",
-        "ajv-formats": "^2.1.1",
+        "ajv-formats": "^3.0.1",
         "arktype": "2.0.4",
         "ata-validator": "^1.23.0",
         "check-export-map": "^1.3.1",
@@ -33,7 +32,7 @@
         "computed-types": "^1.11.2",
         "cross-env": "^7.0.3",
         "effect": "^4.0.5",
-        "fluentvalidation-ts": "^3.3.0",
+        "fluentvalidation-ts": "^5.0.0",
         "fp-ts": "^2.16.11",
         "io-ts": "^2.2.22",
         "io-ts-types": "^0.5.19",
@@ -51,6 +50,7 @@
         "reflect-metadata": "^0.2.2",
         "superstruct": "^2.0.2",
         "typanion": "^3.14.0",
+        "typebox": "^1.4.3",
         "typescript": "^6.0.3",
         "valibot": "1.0.0-beta.12",
         "vest": "^6.3.2",
@@ -61,20 +61,18 @@
         "zod": "^3.25.76",
       },
       "peerDependencies": {
-        "@sinclair/typebox": ">=0.25.24",
         "@standard-schema/spec": "^1.0.0",
-        "@typeschema/main": ">=0.13.7",
         "@vinejs/vine": "^2.0.0 || ^3.0.0 || ^4.0.0",
         "ajv": "^8.12.0",
         "ajv-errors": "^3.0.0",
-        "ajv-formats": "^2.1.1",
-        "arktype": "^2.0.0",
-        "ata-validator": "^1.23.0",
+        "ajv-formats": "^2.1.1 || ^3.0.0",
+        "arktype": "^2.0.0 || ^3.0.0",
+        "ata-validator": "^1.23.0 || ^2.0.0-0",
         "class-transformer": ">=0.4.0",
         "class-validator": ">=0.12.0",
         "computed-types": "^1.0.0",
         "effect": "^4.0.0",
-        "fluentvalidation-ts": "^3.0.0",
+        "fluentvalidation-ts": "^3.0.0 || ^4.0.0 || ^5.0.0",
         "fp-ts": "^2.7.0",
         "io-ts": "^2.0.0",
         "joi": "^17.0.0 || ^18.0.0",
@@ -82,15 +80,14 @@
         "react-hook-form": "^7.55.0 || ^8.0.0-0",
         "superstruct": ">=0.12.0",
         "typanion": "^3.3.2",
+        "typebox": "^1.0.0",
         "valibot": ">=0.31.0 || ^1.0.0-beta.4 || ^1.0.0-rc",
         "vest": ">=6.0.0",
         "yup": "^1.0.0",
         "zod": "^3.25.0 || ^4.0.0",
       },
       "optionalPeers": [
-        "@sinclair/typebox",
         "@standard-schema/spec",
-        "@typeschema/main",
         "@vinejs/vine",
         "ajv",
         "ajv-errors",
@@ -108,6 +105,7 @@
         "nope-validator",
         "superstruct",
         "typanion",
+        "typebox",
         "valibot",
         "vest",
         "yup",
@@ -509,8 +507,6 @@
 
     "@rollup/rollup-win32-x64-msvc": ["@rollup/rollup-win32-x64-msvc@4.38.0", "", { "os": "win32", "cpu": "x64" }, "sha512-jjqy3uWlecfB98Psxb5cD6Fny9Fupv9LrDSPTQZUROqjvZmcCqNu4UMl7qqhlUUGpwiAkotj6GYu4SZdcr/nLw=="],
 
-    "@sinclair/typebox": ["@sinclair/typebox@0.34.52", "", {}, "sha512-XiMQh7qqVlxZzcVD+kkGMNGMzcTrDMLWI7S4x7z1MkCkbDPrekpZXEUK0eZqZFMuHQg2a2DZOcDIh9o5v3Gonw=="],
-
     "@standard-schema/spec": ["@standard-schema/spec@1.1.0", "", {}, "sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w=="],
 
     "@standard-schema/utils": ["@standard-schema/utils@0.3.0", "", {}, "sha512-e7Mew686owMaPJVNNLs55PUvgz371nKgwsc4vxE49zsODpJEnxgxRo2y/OKrqueavXgZNMDVj3DdHFlaSAeU8g=="],
@@ -587,7 +583,7 @@
 
     "ajv-errors": ["ajv-errors@3.0.0", "", { "peerDependencies": { "ajv": "^8.0.1" } }, "sha512-V3wD15YHfHz6y0KdhYFjyy9vWtEVALT9UrxfN3zqlI6dMioHnJrqOYfyPKol3oqrnCM9uwkcdCwkJ0WUcbLMTQ=="],
 
-    "ajv-formats": ["ajv-formats@2.1.1", "", { "dependencies": { "ajv": "^8.0.0" } }, "sha512-Wx0Kx52hxE7C18hkMEggYlEifqWZtYaRgouJor+WMdPnQyEK13vgEWyVNup7SoeeoLMsr4kf5h6dOW11I15MUA=="],
+    "ajv-formats": ["ajv-formats@3.0.1", "", { "dependencies": { "ajv": "^8.0.0" } }, "sha512-8iUql50EUR+uUcdRQ3HDqa6EVyo3docL8g5WJ3FNcWmu62IbkGUue/pEyLBW8VGKKucTPgqeks4fIU1DA4yowQ=="],
 
     "ansi-regex": ["ansi-regex@5.0.1", "", {}, "sha512-quJQXlTSUGL2LH9SUXo8VwsY4soanhgo6LNSm84E1LBcE8s3O0wpdiRzyR9z/ZZJMlMWv37qOOb9pdJlMUEKFQ=="],
 
@@ -821,7 +817,7 @@
 
     "find-up": ["find-up@4.1.0", "", { "dependencies": { "locate-path": "^5.0.0", "path-exists": "^4.0.0" } }, "sha512-PpOwAdQ/YlXQ2vj8a3h8IipDuYRi3wceVQQGYWxNINccq40Anw7BlsEXCMbt1Zt+OLA6Fq9suIpIWD0OsnISlw=="],
 
-    "fluentvalidation-ts": ["fluentvalidation-ts@3.3.0", "", {}, "sha512-zL7f8xZG+J8Ey9/RiE5L6b2EA4vIOtgw1MAZqODOgOahSbcC1hivezv4EM6WDWPJyGFoA0FfZxXtJfWKbMQgDQ=="],
+    "fluentvalidation-ts": ["fluentvalidation-ts@5.0.0", "", {}, "sha512-Nd9+ZsJS9WPG8IKmotX8B1PHhkgxXfYSHPmWLHQE4YVTD2WEE3V2aitGLFKu5W53fKrjr+1XLGdQRciuVvcNmw=="],
 
     "for-each": ["for-each@0.3.5", "", { "dependencies": { "is-callable": "^1.2.7" } }, "sha512-dKx12eRCVIzqCxFGplyFKJMPvLEWgmNtUrpTiJIR5u97zEhRG8ySrtboPHZXx7daLxQVrl643cTzbab2tkQjxg=="],
 
@@ -1444,6 +1440,8 @@
     "typanion": ["typanion@3.14.0", "", {}, "sha512-ZW/lVMRabETuYCd9O9ZvMhAh8GslSqaUjxmK/JLPCh6l73CvLBiuXswj/+7LdnWOgYsQ130FqLzFz5aGT4I3Ug=="],
 
     "type-fest": ["type-fest@2.19.0", "", {}, "sha512-RAH822pAdBgcNMAfWnCBU3CFZcfZ/i1eZjwFU/dsLKumyuuP3niueg2UAukXYF0E2AAoc82ZSSf9J0WQBinzHA=="],
+
+    "typebox": ["typebox@1.4.3", "", {}, "sha512-u3nyf7ZciAv1GOijVpI0TDt9At5wmEi7lSHSlRrnjuThv1DcB7fgGBqqrz+fGZ54jAfTpOOX0JXwxSIg3pnxQA=="],
 
     "typed-array-buffer": ["typed-array-buffer@1.0.3", "", { "dependencies": { "call-bound": "^1.0.3", "es-errors": "^1.3.0", "is-typed-array": "^1.1.14" } }, "sha512-nAYYwfY3qnzX30IkA6AQZjVbtK6duGontcQm1WSG1MD94YLqK0515GNApXkoxKOWMusVssAHWLh9SeaoefYFGw=="],
 

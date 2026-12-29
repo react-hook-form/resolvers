@@ -59,7 +59,9 @@ test("form's native validation with ata-validator", async () => {
   expect(passwordField.validity.valid).toBe(true);
   expect(passwordField.validationMessage).toBe('');
 
+  const reportValidity = vi.spyOn(usernameField, 'reportValidity');
   await user.click(screen.getByText(/submit/i));
+  expect(reportValidity).toHaveBeenCalledTimes(1);
 
   usernameField = screen.getByPlaceholderText(/username/i) as HTMLInputElement;
   expect(usernameField.validity.valid).toBe(false);

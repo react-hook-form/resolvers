@@ -1,5 +1,5 @@
 import { renderHook } from '@testing-library/react';
-import Schema, { number } from 'computed-types';
+import Schema, { number, string } from 'computed-types';
 import { Resolver, SubmitHandler, useForm } from 'react-hook-form';
 import { computedTypesResolver } from '..';
 import { fields, invalidData, schema, validData } from './__fixtures__/data';
@@ -40,6 +40,43 @@ describe('computedTypesResolver', () => {
     );
 
     await expect(promise).rejects.toThrow('custom error');
+  });
+
+  it('should throw unrelated errors that are also named ValidationError', async () => {
+    const unrelatedError = Object.assign(new Error('custom error'), {
+      name: 'ValidationError',
+    });
+    const throwingSchema = Schema({ id: number }).transform(() => {
+      throw unrelatedError;
+    });
+
+    const promise = computedTypesResolver(throwingSchema)(
+      { id: 1 },
+      undefined,
+      { fields: {}, shouldUseNativeValidation },
+    );
+
+    await expect(promise).rejects.toBe(unrelatedError);
+  });
+
+  it('should return an error of the root schema on the empty path', async () => {
+    const rootSchema = Schema({ password: string, confirm: string }).test(
+      ({ password, confirm }) => password === confirm,
+      'Passwords must match',
+    );
+
+    const result = await computedTypesResolver(rootSchema)(
+      { password: 'a', confirm: 'b' },
+      undefined,
+      { fields: {}, shouldUseNativeValidation },
+    );
+
+    expect(result).toEqual({
+      values: {},
+      errors: {
+        '': { type: 'ValidationError', message: 'Passwords must match' },
+      },
+    });
   });
 
   /**

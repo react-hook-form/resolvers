@@ -1,5 +1,5 @@
 import { renderHook } from '@testing-library/react';
-import { Resolver, SubmitHandler, useForm } from 'react-hook-form';
+import { FieldValues, Resolver, SubmitHandler, useForm } from 'react-hook-form';
 import { z } from 'zod/v4';
 import { zodResolver } from '..';
 import { fields, invalidData, schema, validData } from './__fixtures__/data-v4';
@@ -33,6 +33,17 @@ describe('zodResolver', () => {
     expect(parseAsyncSpy).not.toHaveBeenCalled();
     expect(result.errors).toEqual({});
     expect(result).toMatchSnapshot();
+  });
+
+  it('preserves union issues when a rejected parse is reused', async () => {
+    const parsed = schema.parseAsync(invalidData);
+    vi.spyOn(schema, 'parseAsync').mockReturnValue(parsed);
+    const resolve = zodResolver(schema);
+    const options = { fields, shouldUseNativeValidation };
+
+    const first = await resolve(invalidData, undefined, options);
+    expect(first.errors.accessToken).toBeDefined();
+    expect(await resolve(invalidData, undefined, options)).toEqual(first);
   });
 
   it('should return a single error from zodResolver when validation fails', async () => {
@@ -104,6 +115,37 @@ describe('zodResolver', () => {
 
     expect(result.errors).toMatchObject({
       '': { message: 'name too short' },
+    });
+  });
+
+  it('should surface the messages of the record key schema', async () => {
+    const recordSchema = z.object({
+      prices: z.record(
+        z
+          .string()
+          .min(3, 'Code needs 3 letters')
+          .regex(/^[A-Z]+$/, 'Use capitals'),
+        z.number(),
+      ),
+    });
+
+    const result = await zodResolver(recordSchema)(
+      { prices: { us: 1 } },
+      undefined,
+      { fields: {}, criteriaMode: 'all', shouldUseNativeValidation },
+    );
+
+    expect(result.errors).toEqual({
+      prices: {
+        us: {
+          message: 'Code needs 3 letters',
+          type: 'too_small',
+          types: {
+            too_small: 'Code needs 3 letters',
+            invalid_format: 'Use capitals',
+          },
+        },
+      },
     });
   });
 
@@ -332,5 +374,42 @@ describe('zodResolver', () => {
         id: string;
       }>
     >();
+  });
+
+  it('should infer the input and output types from a generic zod schema', () => {
+    // A generic `Schema` must resolve to the Zod 4 overload, which keeps
+    // `z.input<Schema>`/`z.output<Schema>` deferred. The Zod 3 overload would
+    // collapse them to the constraint (`FieldValues`) instead.
+    function useSchemaForm<Schema extends z.ZodType<FieldValues, FieldValues>>(
+      schema: Schema,
+    ) {
+      const resolver = zodResolver(schema);
+
+      expectTypeOf(resolver).toEqualTypeOf<
+        Resolver<z.input<Schema>, unknown, z.output<Schema>>
+      >();
+
+      return useForm<z.input<Schema>, unknown, z.output<Schema>>({
+        resolver: zodResolver(schema),
+      });
+    }
+
+    expectTypeOf(useSchemaForm).toBeFunction();
+  });
+
+  it('should infer the input type as output from a generic zod schema with raw=true', () => {
+    function useRawSchemaForm<
+      Schema extends z.ZodType<FieldValues, FieldValues>,
+    >(schema: Schema) {
+      const resolver = zodResolver(schema, undefined, { raw: true });
+
+      expectTypeOf(resolver).toEqualTypeOf<
+        Resolver<z.input<Schema>, unknown, z.input<Schema>>
+      >();
+
+      return resolver;
+    }
+
+    expectTypeOf(useRawSchemaForm).toBeFunction();
   });
 });

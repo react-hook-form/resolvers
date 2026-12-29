@@ -72,10 +72,16 @@ export function effectTsResolver<Input extends FieldValues, Context, Output>(
  */
 export function effectTsResolver<Input extends FieldValues, Context, Output>(
   schema: Schema.Codec<Output, Input, never, unknown>,
-  schemaOptions: ParseOptions = { errors: 'all', onExcessProperty: 'ignore' },
+  schemaOptions?: ParseOptions,
+  resolverOptions: { raw?: boolean } = {},
 ): Resolver<Input, Context, Output | Input> {
+  const parseOptions: ParseOptions = Object.assign(
+    { errors: 'all', onExcessProperty: 'ignore' },
+    schemaOptions,
+  );
+
   return (values, _, options) =>
-    Schema.decodeUnknownEffect(schema)(values, schemaOptions).pipe(
+    Schema.decodeUnknownEffect(schema)(values, parseOptions).pipe(
       Effect.match({
         onFailure: ({ issue }) => {
           const validateAllFieldCriteria =
@@ -123,7 +129,10 @@ export function effectTsResolver<Input extends FieldValues, Context, Output>(
           options.shouldUseNativeValidation &&
             validateFieldsNatively({}, options);
 
-          return { errors: {}, values: result };
+          return {
+            errors: {},
+            values: resolverOptions.raw ? Object.assign({}, values) : result,
+          };
         },
       }),
       Effect.runPromise,

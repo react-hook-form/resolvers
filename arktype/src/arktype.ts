@@ -12,21 +12,20 @@ function parseErrorSchema(
 
   for (let i = 0; i < issues.length; i++) {
     const error = issues[i];
-    const path = getDotPath(error);
+    // Object-level checks report no dot path; keep them on the empty key
+    const path = getDotPath(error) ?? '';
 
-    if (path) {
-      if (!errors[path]) {
-        errors[path] = { message: error.message, type: '' };
-      }
+    if (!errors[path]) {
+      errors[path] = { message: error.message, type: '' };
+    }
 
-      if (validateAllFieldCriteria) {
-        const types = errors[path].types || {};
+    if (validateAllFieldCriteria) {
+      const types = errors[path].types || {};
 
-        errors[path].types = {
-          ...types,
-          [Object.keys(types).length]: error.message,
-        };
-      }
+      errors[path].types = {
+        ...types,
+        [Object.keys(types).length]: error.message,
+      };
     }
   }
 
@@ -72,10 +71,7 @@ export function arktypeResolver<Input extends FieldValues, Context, Output>(
   } = {},
 ): Resolver<Input, Context, Input | Output> {
   return async (values: Input, _, options) => {
-    let result = schema['~standard'].validate(values);
-    if (result instanceof Promise) {
-      result = await result;
-    }
+    const result = await schema['~standard'].validate(values);
 
     if (result.issues) {
       const errors = parseErrorSchema(

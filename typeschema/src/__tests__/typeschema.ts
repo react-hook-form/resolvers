@@ -1,5 +1,12 @@
+import { runInNewContext } from 'node:vm';
 import { renderHook } from '@testing-library/react';
-import { Resolver, SubmitHandler, useForm } from 'react-hook-form';
+import {
+  Resolver,
+  SubmitHandler,
+  createFormControl,
+  useForm,
+} from 'react-hook-form';
+import * as v from 'valibot';
 import { z } from 'zod/v3';
 import { typeschemaResolver } from '..';
 import { fields, invalidData, schema, validData } from './__fixtures__/data';
@@ -38,6 +45,21 @@ describe('typeschemaResolver', () => {
     expect(result).toMatchSnapshot();
   });
 
+  it('returns parsed values when validation returns a promise from another realm', async () => {
+    const OtherPromise: PromiseConstructor = runInNewContext('Promise');
+    const standard = z.object({ age: z.string().transform(Number) })[
+      '~standard'
+    ];
+    const result = await typeschemaResolver({
+      '~standard': {
+        ...standard,
+        validate: (input) => OtherPromise.resolve(standard.validate(input)),
+      },
+    })({ age: '42' }, undefined, { fields: {}, shouldUseNativeValidation });
+
+    expect(result).toEqual({ values: { age: 42 }, errors: {} });
+  });
+
   it('should return a single error from typeschemaResolver when validation fails', async () => {
     const result = await typeschemaResolver(schema)(invalidData, undefined, {
       fields,
@@ -55,6 +77,79 @@ describe('typeschemaResolver', () => {
     });
 
     expect(result).toMatchSnapshot();
+  });
+
+  it('should return a path-less issue on the empty path and block submission', async () => {
+    const crossFieldSchema = v.pipe(
+      v.object({ list: v.array(v.string()), length: v.number() }),
+      v.check(
+        (input) => input.list.length === input.length,
+        'The list does not match the length.',
+      ),
+    );
+    const values = { list: ['one'], length: 2 };
+    const resolver = typeschemaResolver(crossFieldSchema);
+    const result = await resolver(values, undefined, {
+      fields,
+      shouldUseNativeValidation,
+    });
+
+    expect(result).toEqual({
+      errors: {
+        '': {
+          message: 'The list does not match the length.',
+          type: '',
+          ref: undefined,
+        },
+      },
+      values: {},
+    });
+
+    const form = createFormControl({ defaultValues: values, resolver });
+    form.register('list.0');
+    form.register('length');
+
+    expect(await form.trigger()).toBe(false);
+
+    const submitHandler = vi.fn();
+    const errorHandler = vi.fn();
+    await form.handleSubmit(submitHandler, errorHandler)();
+
+    expect(submitHandler).not.toHaveBeenCalled();
+    expect(errorHandler).toHaveBeenCalledWith(result.errors, undefined);
+
+    form.setValue('length', 1);
+    expect(await form.trigger()).toBe(true);
+    await form.handleSubmit(submitHandler)();
+
+    expect(submitHandler).toHaveBeenCalledWith(
+      { list: ['one'], length: 1 },
+      undefined,
+    );
+  });
+
+  it('should map issue path segments to field paths', async () => {
+    // Valibot reports each path item as a `{ key }` path segment object
+    const valibotSchema = v.object({
+      username: v.pipe(v.string(), v.minLength(3, 'Too short')),
+      like: v.array(v.object({ id: v.number('Must be a number') })),
+    });
+
+    const result = await typeschemaResolver(valibotSchema)(
+      { username: 'ab', like: [{ id: 'one' }] } as any,
+      undefined,
+      { fields: {}, shouldUseNativeValidation },
+    );
+
+    expect(result).toEqual({
+      errors: {
+        username: { message: 'Too short', type: '', ref: undefined },
+        like: [
+          { id: { message: 'Must be a number', type: '', ref: undefined } },
+        ],
+      },
+      values: {},
+    });
   });
 
   it('should throw any error unrelated to TypeSchema', async () => {

@@ -13,7 +13,11 @@ const setCustomValidity = (
   errors: FieldErrors,
 ) => {
   if (ref && 'reportValidity' in ref) {
-    const error = get(errors, fieldPath) as FieldError | undefined;
+    // Yup reports array indices as contacts[0].email, while RHF registers contacts.0.email.
+    const error: FieldError | undefined =
+      errors[fieldPath] ??
+      get(errors, fieldPath) ??
+      errors[fieldPath.replace(/\.(\d+)(?=\.|$)/g, '[$1]')];
     ref.setCustomValidity((error && error.message) || '');
 
     ref.reportValidity();
@@ -25,8 +29,11 @@ export const validateFieldsNatively = <TFieldValues extends FieldValues>(
   errors: FieldErrors,
   options: ResolverOptions<TFieldValues>,
 ): void => {
-  for (const fieldPath in options.fields) {
-    const field = options.fields[fieldPath];
+  const fieldPaths: string[] = options.names || Object.keys(options.fields);
+  fieldPaths.forEach((fieldPath) => {
+    const field = options.names
+      ? get(options.fields, fieldPath)
+      : options.fields[fieldPath];
     if (field && field.ref && 'reportValidity' in field.ref) {
       setCustomValidity(field.ref, fieldPath, errors);
     } else if (field && field.refs) {
@@ -34,5 +41,5 @@ export const validateFieldsNatively = <TFieldValues extends FieldValues>(
         setCustomValidity(ref, fieldPath, errors),
       );
     }
-  }
+  });
 };

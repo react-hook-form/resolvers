@@ -3,11 +3,13 @@ import * as Option from 'fp-ts/Option';
 import * as ReadonlyArray from 'fp-ts/ReadonlyArray';
 import * as ReadonlyRecord from 'fp-ts/ReadonlyRecord';
 import * as SemiGroup from 'fp-ts/Semigroup';
-import { absurd, flow, identity, not, pipe } from 'fp-ts/function';
+import { absurd, flow, identity, pipe } from 'fp-ts/function';
 import * as t from 'io-ts';
 import {
   ExactType,
   IntersectionType,
+  ReadonlyType,
+  RecursiveType,
   RefinementType,
   TaggedUnionType,
   UnionType,
@@ -19,13 +21,17 @@ import arrayToPath from './arrayToPath';
 export type ErrorObject = Record<string, FieldError>;
 export type FieldErrorWithPath = FieldError & { path: string };
 
-const INSTANCE_TYPES_TO_FILTER = [
-  TaggedUnionType,
-  UnionType,
-  IntersectionType,
-  ExactType,
-  RefinementType,
-];
+const INSTANCE_TYPES_TO_FILTER = [TaggedUnionType, UnionType, IntersectionType];
+
+// These types hand their context over to the codec they wrap, so that codec
+// decides if the next key is a field name or the index of a branch.
+const WRAPPER_TYPES = [ExactType, ReadonlyType, RecursiveType, RefinementType];
+
+const unwrapType = (type: t.Decoder<any, any>): t.Decoder<any, any> =>
+  WRAPPER_TYPES.some((wrapper) => type instanceof wrapper)
+    ? unwrapType((type as t.ReadonlyC<t.Any>).type)
+    : type;
+
 const formatErrorPath = (context: t.Context): string =>
   pipe(
     context,
@@ -36,7 +42,7 @@ const formatErrorPath = (context: t.Context): string =>
       const shouldBeFiltered =
         previousContextEntry === undefined ||
         INSTANCE_TYPES_TO_FILTER.some(
-          (type) => previousContextEntry.type instanceof type,
+          (type) => unwrapType(previousContextEntry.type) instanceof type,
         );
 
       return shouldBeFiltered ? Option.none : Option.some(contextEntry);
@@ -45,8 +51,12 @@ const formatErrorPath = (context: t.Context): string =>
     ReadonlyArray.map((key) =>
       pipe(
         key,
-        (k) => parseInt(k, 10),
-        Either.fromPredicate(not<number>(Number.isNaN), () => key),
+        // `parseInt` alone would also read a key such as `2faCode` as an index
+        Either.fromPredicate(
+          (k) => /^\d+$/.test(k),
+          () => key,
+        ),
+        Either.map((k) => parseInt(k, 10)),
       ),
     ),
     ReadonlyArray.toArray,
@@ -109,10 +119,7 @@ const concatToSingleError = (
   );
 
 const appendSeveralErrors: SemiGroup.Semigroup<FieldErrorWithPath> = {
-  concat: (a, b) => ({
-    ...b,
-    types: { ...a.types, [a.type]: a.message, [b.type]: b.message },
-  }),
+  concat: (a, b) => ({ ...a, types: { ...a.types, ...b.types } }),
 };
 
 const concatToMultipleErrors = (
@@ -121,7 +128,10 @@ const concatToMultipleErrors = (
   pipe(
     ReadonlyRecord.fromFoldableMap(appendSeveralErrors, ReadonlyArray.Foldable)(
       errors,
-      (error) => [error.path, error],
+      (error) => [
+        error.path,
+        { ...error, types: { [error.type]: error.message } },
+      ],
     ),
     ReadonlyRecord.map((errorWithPath) => {
       // eslint-disable-next-line @typescript-eslint/no-unused-vars

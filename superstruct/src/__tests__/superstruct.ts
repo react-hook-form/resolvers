@@ -39,6 +39,21 @@ describe('superstructResolver', () => {
     expect(result).toMatchSnapshot();
   });
 
+  it('should return the first failure of a field when several rules fail', async () => {
+    const result = await superstructResolver(
+      s.object({
+        username: s.pattern(s.size(s.string(), 5, 10), /^[a-z]+$/),
+      }),
+    )({ username: 'AB' }, undefined, {
+      fields,
+      shouldUseNativeValidation,
+    });
+
+    expect(result.errors.username?.message).toBe(
+      'Expected a string with a length between `5` and `10` but received one with a length of `2`',
+    );
+  });
+
   it('should return values from superstructResolver when validation pass & raw=true', async () => {
     const result = await superstructResolver(schema, undefined, { raw: true })(
       validData,
@@ -50,6 +65,113 @@ describe('superstructResolver', () => {
     );
 
     expect(result).toEqual({ errors: {}, values: validData });
+  });
+
+  it('should infer and return raw input values when coercion is enabled', async () => {
+    const schema = s.object({
+      id: s.coerce(s.string(), s.number(), (val) => String(val)),
+    });
+    const resolver = superstructResolver<
+      { id: number },
+      unknown,
+      { id: string }
+    >(schema, { coerce: true }, { raw: true });
+    expectTypeOf(resolver).toEqualTypeOf<
+      Resolver<{ id: number }, unknown, { id: number }>
+    >();
+    const result = await resolver({ id: 1 }, undefined, {
+      fields,
+      shouldUseNativeValidation,
+    });
+    expect(result).toEqual({ errors: {}, values: { id: 1 } });
+  });
+
+  it('should infer both output types for a dynamic raw option with coercion', async () => {
+    const schema = s.object({
+      id: s.coerce(s.string(), s.number(), (val) => String(val)),
+    });
+    const makeResolver = (raw: boolean) =>
+      superstructResolver<{ id: number }, unknown, { id: string }>(
+        schema,
+        { coerce: true },
+        { raw },
+      );
+    expectTypeOf(makeResolver).returns.toEqualTypeOf<
+      Resolver<{ id: number }, unknown, { id: number } | { id: string }>
+    >();
+    const options = { fields, shouldUseNativeValidation };
+    expect(await makeResolver(true)({ id: 1 }, undefined, options)).toEqual({
+      errors: {},
+      values: { id: 1 },
+    });
+    expect(await makeResolver(false)({ id: 1 }, undefined, options)).toEqual({
+      errors: {},
+      values: { id: '1' },
+    });
+  });
+
+  it('should accept optional raw options with coercion', async () => {
+    const schema = s.object({
+      id: s.coerce(s.string(), s.number(), (val) => String(val)),
+    });
+    const makeResolver = (resolverOptions?: { raw?: boolean }) =>
+      superstructResolver<{ id: number }, unknown, { id: string }>(
+        schema,
+        { coerce: true },
+        resolverOptions,
+      );
+    expectTypeOf(makeResolver).returns.toEqualTypeOf<
+      Resolver<{ id: number }, unknown, { id: number } | { id: string }>
+    >();
+
+    const options = { fields, shouldUseNativeValidation };
+    expect(await makeResolver()({ id: 1 }, undefined, options)).toEqual({
+      errors: {},
+      values: { id: '1' },
+    });
+    expect(await makeResolver({})({ id: 1 }, undefined, options)).toEqual({
+      errors: {},
+      values: { id: '1' },
+    });
+    expect(
+      await makeResolver({ raw: true })({ id: 1 }, undefined, options),
+    ).toEqual({ errors: {}, values: { id: 1 } });
+    expect(
+      await makeResolver({ raw: false })({ id: 1 }, undefined, options),
+    ).toEqual({ errors: {}, values: { id: '1' } });
+  });
+
+  it('should preserve the coerced output type for omitted and false raw options', () => {
+    const schema = s.object({
+      id: s.coerce(s.string(), s.number(), (val) => String(val)),
+    });
+    type CoercedResolver = Resolver<{ id: number }, unknown, { id: string }>;
+    expectTypeOf(
+      superstructResolver<{ id: number }, unknown, { id: string }>(schema, {
+        coerce: true,
+      }),
+    ).toEqualTypeOf<CoercedResolver>();
+    expectTypeOf(
+      superstructResolver<{ id: number }, unknown, { id: string }>(
+        schema,
+        { coerce: true },
+        undefined,
+      ),
+    ).toEqualTypeOf<CoercedResolver>();
+    expectTypeOf(
+      superstructResolver<{ id: number }, unknown, { id: string }>(
+        schema,
+        { coerce: true },
+        {},
+      ),
+    ).toEqualTypeOf<CoercedResolver>();
+    expectTypeOf(
+      superstructResolver<{ id: number }, unknown, { id: string }>(
+        schema,
+        { coerce: true },
+        { raw: false },
+      ),
+    ).toEqualTypeOf<CoercedResolver>();
   });
 
   /**

@@ -165,6 +165,16 @@ describe('effectTsResolver', () => {
     });
   });
 
+  it('should merge the default options with the given `schemaOptions`', async () => {
+    const schema = Schema.Struct({ a: Schema.String, b: Schema.String });
+
+    const result = await effectTsResolver(schema, {
+      onExcessProperty: 'error',
+    })({ c: 'c' } as any, undefined, { fields, shouldUseNativeValidation });
+
+    expect(Object.keys(result.errors).sort()).toEqual(['a', 'b', 'c']);
+  });
+
   it('should return the decoded output when a transformation is used', async () => {
     const schema = Schema.Struct({ age: Schema.NumberFromString });
 
@@ -174,6 +184,19 @@ describe('effectTsResolver', () => {
     });
 
     expect(result).toEqual({ errors: {}, values: { age: 42 } });
+  });
+
+  it('should return values from effectTsResolver when validation pass & raw=true', async () => {
+    const schema = Schema.Struct({ age: Schema.NumberFromString });
+    const values = { age: '42' };
+
+    const result = await effectTsResolver(schema, undefined, { raw: true })(
+      values,
+      undefined,
+      { fields, shouldUseNativeValidation },
+    );
+
+    expect(result).toEqual({ errors: {}, values });
   });
 
   it('should report errors raised by a failing transformation', async () => {

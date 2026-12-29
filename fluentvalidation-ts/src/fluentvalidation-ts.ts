@@ -15,11 +15,7 @@ function traverseObject<T>(
     const currentIndex = [...parentIndices, key];
     const currentValue = object[key];
 
-    if (Array.isArray(currentValue)) {
-      currentValue.forEach((item: any, index: number) => {
-        traverseObject(item, errors, [...currentIndex, index]);
-      });
-    } else if (typeof currentValue === 'object' && currentValue !== null) {
+    if (typeof currentValue === 'object' && currentValue !== null) {
       traverseObject(currentValue, errors, currentIndex);
     } else if (typeof currentValue === 'string') {
       errors[currentIndex.join('.')] = {
@@ -72,7 +68,9 @@ export function fluentValidationResolver<TFieldValues extends FieldValues>(
     const validationResult = validator.validate(values);
     const isValid = Object.keys(validationResult).length === 0;
 
-    options.shouldUseNativeValidation && validateFieldsNatively({}, options);
+    if (isValid && options.shouldUseNativeValidation) {
+      validateFieldsNatively({}, options);
+    }
 
     return isValid
       ? {
@@ -101,7 +99,9 @@ export function fluentAsyncValidationResolver<
     const validationResult = await validator.validateAsync(values);
     const isValid = Object.keys(validationResult).length === 0;
 
-    options.shouldUseNativeValidation && validateFieldsNatively({}, options);
+    if (isValid && options.shouldUseNativeValidation) {
+      validateFieldsNatively({}, options);
+    }
 
     return isValid
       ? {
