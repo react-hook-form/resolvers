@@ -1,14 +1,19 @@
 import { toNestErrors, validateFieldsNatively } from '@hookform/resolvers';
-import { ValidationError } from 'computed-types';
 import FunctionType from 'computed-types/lib/schema/FunctionType';
+// The package root exports ValidationError only as a type
+import { ValidationError } from 'computed-types/lib/schema/errors.js';
 import type { FieldErrors, FieldValues, Resolver } from 'react-hook-form';
 
 const isValidationError = (error: any): error is ValidationError =>
-  error.errors != null;
+  error?.errors != null || error instanceof ValidationError;
 
 function parseErrorSchema(computedTypesError: ValidationError) {
   const parsedErrors: FieldErrors = {};
-  return (computedTypesError.errors || []).reduce((acc, error) => {
+  // A failed .test() or .error() of the root schema has no list of errors
+  const errors = computedTypesError.errors ?? [
+    { path: computedTypesError.path ?? [], error: computedTypesError },
+  ];
+  return errors.reduce((acc, error) => {
     acc[error.path.join('.')] = {
       type: error.error.name,
       message: error.error.message,
