@@ -480,8 +480,8 @@ const App = () => {
 
   return (
     <form onSubmit={handleSubmit((d) => console.log(d))}>
-      <input {...register('name')} />
-      {errors.name?.message && <p>{errors.name?.message}</p>}
+      <input {...register('username')} />
+      {errors.username?.message && <p>{errors.username?.message}</p>}
       <input type="number" {...register('age', { valueAsNumber: true })} />
       {errors.age?.message && <p>{errors.age?.message}</p>}
       <input type="submit" />
@@ -520,8 +520,8 @@ const App = () => {
 
   return (
     <form onSubmit={handleSubmit((d) => console.log(d))}>
-      <input {...register('name')} />
-      {errors.name?.message && <p>{errors.name?.message}</p>}
+      <input {...register('username')} />
+      {errors.username?.message && <p>{errors.username?.message}</p>}
       <input type="number" {...register('age')} />
       {errors.age?.message && <p>{errors.age?.message}</p>}
       <input type="submit" />
