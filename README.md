@@ -115,6 +115,7 @@ useForm<z.input<typeof schema>, any, z.output<typeof schema>>({
     - [With `Value`](#with-value)
     - [With `Compile`](#with-compile)
     - [Custom formats](#custom-formats)
+    - [Number of errors](#number-of-errors)
   - [ArkType](#arktype)
   - [Valibot](#valibot)
   - [TypeSchema](#typeschema)
@@ -659,6 +660,19 @@ Format.Set('slug', (value) => /^[a-z0-9-]+$/.test(value));
 ```
 
 Make sure this registration runs against the same `typebox` module instance the schema was built with.
+
+#### Number of errors
+
+TypeBox stops after 8 errors by default, and a union can add one for each of its options. In a larger form some
+invalid fields may then have no message. Raise the limit once when the app starts:
+
+```tsx
+import { Settings } from 'typebox/system';
+
+Settings.Set({ maxErrors: 100 });
+```
+
+This setting applies to every TypeBox check in the app.
 
 ### [ArkType](https://github.com/arktypeio/arktype)
 
