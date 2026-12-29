@@ -6,9 +6,6 @@ import type { TLocalizedValidationError } from 'typebox/error';
 import { Locale } from 'typebox/system';
 import { Value } from 'typebox/value';
 
-// TypeBox reports missing properties on the parent object; split the error into
-// one per missing field so each one lands on its own path, re-localizing the
-// message for that single property.
 function toFieldErrors(
   error: TLocalizedValidationError,
   param: 'requiredProperties' | 'dependencies',
@@ -41,7 +38,6 @@ function expandMissingPropertyErrors(
       error.keyword === 'dependencies' ||
       error.keyword === 'dependentRequired'
     ) {
-      // `dependentRequired` repeats the same error once per missing property
       const previous = errors[index - 1];
       if (
         previous?.keyword === 'dependentRequired' &&
@@ -52,7 +48,6 @@ function expandMissingPropertyErrors(
         return [];
       }
 
-      // Unlike `required`, the error also lists the properties that are present
       const parent = Object(Value.Pointer.Get(values, error.instancePath));
       return toFieldErrors(
         error,
