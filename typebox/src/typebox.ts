@@ -48,7 +48,7 @@ function expandMissingPropertyErrors(
         return [];
       }
 
-      const parent = Object(Value.Pointer.Get(values, error.instancePath));
+      const parent = Value.Pointer.Get(values, error.instancePath);
       return toFieldErrors(
         error,
         'dependencies',
