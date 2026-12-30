@@ -109,6 +109,47 @@ describe.each([false, true])('typeboxResolver with compiler=%s', (compiled) => {
     });
   });
 
+  it.each(['a/b', 'a~b', 'a~1b'])(
+    'reports a missing %s on its own field',
+    async (name) => {
+      const ref = { name };
+      const options = {
+        fields: { [name]: { name, ref } },
+        shouldUseNativeValidation,
+      };
+      const required = Type.Object({ [name]: Type.String() });
+      const dependentRequired = Type.Object(
+        {
+          trigger: Type.Optional(Type.String()),
+          [name]: Type.Optional(Type.String()),
+        },
+        { dependentRequired: { trigger: [name] } },
+      );
+
+      const requiredResult = await typeboxResolver(
+        compiled ? Compile(required) : required,
+      )({} as any, undefined, options);
+      const dependentResult = await typeboxResolver(
+        compiled ? Compile(dependentRequired) : dependentRequired,
+      )({ trigger: 'x' } as any, undefined, options);
+
+      expect(requiredResult.errors).toEqual({
+        [name]: {
+          type: 'required',
+          message: `must have required properties ${name}`,
+          ref,
+        },
+      });
+      expect(dependentResult.errors).toEqual({
+        [name]: {
+          type: 'dependentRequired',
+          message: `must have properties ${name} when property trigger is present`,
+          ref,
+        },
+      });
+    },
+  );
+
   it('fails field validation for a registered escaped name', async () => {
     const schema = Type.Object({
       'profile/name': Type.String({ minLength: 1 }),

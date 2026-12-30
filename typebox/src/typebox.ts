@@ -14,7 +14,8 @@ function toFieldErrors(
   return properties.map((property) => {
     const single = {
       ...error,
-      instancePath: `${error.instancePath}/${property}`,
+      // `property` is a raw name, while `instancePath` is a JSON Pointer.
+      instancePath: `${error.instancePath}/${property.replace(/~/g, '~0').replace(/\//g, '~1')}`,
       params: { ...error.params, [param]: [property] },
     } as TLocalizedValidationError;
     return { ...single, message: Locale.Get()(single) };
