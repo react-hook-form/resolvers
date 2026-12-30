@@ -118,6 +118,28 @@ describe('zodResolver', () => {
     });
   });
 
+  it('should use the field errors of the closest union member', async () => {
+    const card = z.object({
+      method: z.literal('card'),
+      number: z.string().min(16, 'Card number is too short'),
+    });
+    const bank = z.object({
+      method: z.literal('bank'),
+      number: z.string().min(8, 'Account number is too short'),
+    });
+    const unionSchema = z.object({ payment: z.union([card, bank]) });
+
+    const result = await zodResolver(unionSchema)(
+      { payment: { method: 'bank', number: '123' } },
+      undefined,
+      { fields: {}, shouldUseNativeValidation },
+    );
+
+    expect(result.errors).toMatchObject({
+      payment: { number: { message: 'Account number is too short' } },
+    });
+  });
+
   it('should surface the messages of the record key schema', async () => {
     const recordSchema = z.object({
       prices: z.record(

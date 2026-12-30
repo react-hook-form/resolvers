@@ -122,6 +122,28 @@ describe('zodResolver', () => {
     });
   });
 
+  it('should use the field errors of the closest union member', async () => {
+    const card = z.object({
+      method: z.literal('card'),
+      number: z.string({ required_error: 'Card number is required' }),
+    });
+    const bank = z.object({
+      method: z.literal('bank'),
+      number: z.string({ required_error: 'Account number is required' }),
+    });
+    const unionSchema = z.object({ payment: z.union([card, bank]) });
+
+    const result = await zodResolver(unionSchema)(
+      { payment: { method: 'bank' } } as unknown as z.input<typeof unionSchema>,
+      undefined,
+      { fields: {}, shouldUseNativeValidation },
+    );
+
+    expect(result.errors).toMatchObject({
+      payment: { number: { message: 'Account number is required' } },
+    });
+  });
+
   it('should throw any error unrelated to Zod', async () => {
     const schemaWithCustomError = schema.refine(() => {
       throw Error('custom error');

@@ -53,15 +53,18 @@ function parseZod3Issues(
     const { code, message, path } = error;
     const _path = path.join('.');
 
-    if (!errors[_path]) {
-      if ('unionErrors' in error) {
-        // Surface the error from whichever union member came closest to
-        // matching (fewest issues), rather than always the first member —
-        // the first member isn't necessarily the one the input was meant for.
-        const closestUnionError = error.unionErrors.reduce(
-          (closest, current) =>
+    // Surface the error from whichever union member came closest to
+    // matching (fewest issues), rather than always the first member —
+    // the first member isn't necessarily the one the input was meant for.
+    const closestUnionError =
+      'unionErrors' in error
+        ? error.unionErrors.reduce((closest, current) =>
             current.errors.length < closest.errors.length ? current : closest,
-        );
+          )
+        : undefined;
+
+    if (!errors[_path]) {
+      if (closestUnionError) {
         // Fall back to the union issue's own message/code if the closest
         // member somehow has no issues of its own (shouldn't happen, but
         // avoids ever throwing on an unexpected/malformed union shape).
@@ -76,8 +79,12 @@ function parseZod3Issues(
       }
     }
 
-    if ('unionErrors' in error) {
-      error.unionErrors.forEach((unionError) =>
+    if ('unionErrors' in error && closestUnionError) {
+      // Queue the closest member first, so its errors win on shared fields.
+      [
+        closestUnionError,
+        ...error.unionErrors.filter((e) => e !== closestUnionError),
+      ].forEach((unionError) =>
         unionError.errors.forEach((e) => zodErrors.push(e)),
       );
     }
@@ -126,14 +133,18 @@ function parseZod4Issues(
       continue;
     }
 
+    // Surface the error from whichever union member came closest to
+    // matching (fewest issues), rather than always the first member —
+    // the first member isn't necessarily the one the input was meant for.
+    const closestBranch =
+      error.code === 'invalid_union' && error.errors.length > 0
+        ? error.errors.reduce((closest, branch) =>
+            branch.length < closest.length ? branch : closest,
+          )
+        : undefined;
+
     if (!errors[_path]) {
-      if (error.code === 'invalid_union' && error.errors.length > 0) {
-        // Surface the error from whichever union member came closest to
-        // matching (fewest issues), rather than always the first member —
-        // the first member isn't necessarily the one the input was meant for.
-        const closestBranch = error.errors.reduce((closest, branch) =>
-          branch.length < closest.length ? branch : closest,
-        );
+      if (closestBranch) {
         // Fall back to the union issue's own message/code if the closest
         // branch somehow has no issues of its own (shouldn't happen — a
         // 0-issue branch means that branch matched — but this guarantees we
@@ -150,8 +161,12 @@ function parseZod4Issues(
       }
     }
 
-    if (error.code === 'invalid_union') {
-      error.errors.forEach((unionError) =>
+    if (error.code === 'invalid_union' && closestBranch) {
+      // Queue the closest branch first, so its errors win on shared fields.
+      [
+        closestBranch,
+        ...error.errors.filter((branch) => branch !== closestBranch),
+      ].forEach((unionError) =>
         unionError.forEach((e) =>
           zodErrors.push({ ...e, path: [...error.path, ...e.path] }),
         ),
