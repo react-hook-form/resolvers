@@ -11,9 +11,14 @@ import {
 import * as Yup from 'yup';
 
 function getFieldPath(path: string, fields: FieldValues) {
-  const name = get(fields, path)?.name;
-  if (typeof name === 'string') {
-    return name;
+  const field = get(fields, path);
+  if (
+    field &&
+    typeof field === 'object' &&
+    'name' in field &&
+    typeof field.name === 'string'
+  ) {
+    return field.name;
   }
   if (!path.includes('[')) {
     return path;
