@@ -3,29 +3,40 @@ import {
   FieldError,
   FieldValues,
   Resolver,
+  ResolverOptions,
   appendErrors,
+  get,
+  set,
 } from 'react-hook-form';
 import * as Yup from 'yup';
 
-function normalizePath(path: string) {
+function getFieldPath(path: string, fields: FieldValues) {
+  const name = get(fields, path)?.name;
+  if (typeof name === 'string') {
+    return name;
+  }
   if (!path.includes('[')) {
     return path;
   }
 
-  // Group Yup array indices and simple quoted keys by RHF's dot path.
-  const normalized = path
-    .replace(/\[(\d+)\](?=\.|\[|$)/g, '.$1')
-    .replace(/\[(["'])([a-zA-Z_$][\w$]*)\1\](?=\.|\[|$)/g, '.$2');
-
-  // Leave the entire path intact if a literal key such as ["x[1].y"] remains.
-  if (normalized.includes('[')) {
-    return path;
+  // For unregistered paths, let RHF build the same branch as toNestErrors.
+  let node: FieldValues | null = {};
+  set(node, path, null);
+  const keys: string[] = [];
+  while (node) {
+    const key: string = Object.keys(node)[0];
+    if (!key) {
+      return path;
+    }
+    keys.push(key);
+    node = node[key];
   }
-  return path.startsWith('[') ? normalized.slice(1) : normalized;
+  return keys.join('.');
 }
 
 function parseErrorSchema(
   error: Yup.ValidationError,
+  fields: ResolverOptions<FieldValues>['fields'],
   validateAllFieldCriteria: boolean,
 ) {
   // A null-prototype accumulator avoids false-positive hits from inherited
@@ -39,7 +50,7 @@ function parseErrorSchema(
   return issues.reduce<Record<string, FieldError>>((previous, error) => {
     // A pathless ValidationError represents the form-level error, just as
     // Yup's ordinary object-level checks report the empty path.
-    const path = normalizePath(error.path ?? '');
+    const path = getFieldPath(error.path ?? '', fields);
     if (!previous[path]) {
       previous[path] = { message: error.message, type: error.type! };
     }
@@ -153,6 +164,7 @@ export function yupResolver<Input extends FieldValues, Context, Output>(
         errors: toNestErrors(
           parseErrorSchema(
             e,
+            options.fields,
             !options.shouldUseNativeValidation &&
               options.criteriaMode === 'all',
           ),
