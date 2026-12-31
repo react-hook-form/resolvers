@@ -22,7 +22,11 @@ function parseErrorSchema(
   return issues.reduce<Record<string, FieldError>>((previous, error) => {
     // A pathless ValidationError represents the form-level error, just as
     // Yup's ordinary object-level checks report the empty path.
-    const path = error.path ?? '';
+    const rawPath = error.path ?? '';
+    // Match Yup's array indices without rewriting dots inside bracketed keys.
+    const path = /\[(?!\d+\])/.test(rawPath)
+      ? rawPath
+      : rawPath.replace(/\.(\d+)(?=\.|\[|$)/g, '[$1]');
     if (!previous[path]) {
       previous[path] = { message: error.message, type: error.type! };
     }

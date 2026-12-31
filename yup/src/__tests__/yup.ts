@@ -1,5 +1,10 @@
 import { renderHook } from '@testing-library/react';
-import { type Resolver, type SubmitHandler, useForm } from 'react-hook-form';
+import {
+  type Resolver,
+  type SubmitHandler,
+  createFormControl,
+  useForm,
+} from 'react-hook-form';
 /* eslint-disable no-console, @typescript-eslint/ban-ts-comment */
 import * as yup from 'yup';
 import { yupResolver } from '..';
@@ -248,6 +253,103 @@ describe('yupResolver', () => {
       },
     });
   });
+
+  it.each(['contacts.1.email', 'contacts[1].email'])(
+    'collects both errors when a custom test reports %s (#960)',
+    async (path) => {
+      const schema = yup.object({
+        contacts: yup
+          .array()
+          .of(yup.object({ email: yup.string().email('Bad email') }))
+          .test(
+            'unique',
+            'Duplicate',
+            (rows, ctx) =>
+              rows?.[0]?.email !== rows?.[1]?.email ||
+              ctx.createError({ path }),
+          ),
+      });
+
+      const { errors } = await yupResolver(schema)(
+        { contacts: [{ email: 'bad' }, { email: 'bad' }] },
+        undefined,
+        {
+          fields: {},
+          names: ['contacts.0.email', 'contacts.1.email'],
+          criteriaMode: 'all',
+          shouldUseNativeValidation,
+        },
+      );
+
+      expect(errors.contacts?.[1]?.email).toEqual({
+        type: 'email',
+        message: 'Bad email',
+        types: { email: 'Bad email', unique: 'Duplicate' },
+      });
+    },
+  );
+
+  it('keeps the first error when a dot path precedes a bracket path', async () => {
+    const schema = yup
+      .object()
+      .test('first', 'First', (_, ctx) =>
+        ctx.createError({ path: 'contacts.0.email' }),
+      )
+      .test('second', 'Second', (_, ctx) =>
+        ctx.createError({ path: 'contacts[0].email' }),
+      );
+
+    const { errors } = await yupResolver(schema)({}, undefined, {
+      fields: {},
+      criteriaMode: 'firstError',
+      shouldUseNativeValidation,
+    });
+
+    expect(errors).toEqual({
+      contacts: [{ email: { type: 'first', message: 'First' } }],
+    });
+  });
+
+  it.each([
+    ['groups[0].contacts.1.email', 'groups.0.contacts.1.email'],
+    ['groups.10[2].email', 'groups.10.2.email'],
+    ['groups.10[2].email', 'groups[10][2].email'],
+    ['groups.10[2].email', 'groups.10[2].email'],
+  ])('maps %s to the native input registered as %s', async (path, name) => {
+    const schema: yup.AnyObjectSchema = yup
+      .object()
+      .test('custom', 'Invalid', (_, ctx) => ctx.createError({ path }));
+    const form = createFormControl({
+      resolver: yupResolver(schema),
+      shouldUseNativeValidation: true,
+    });
+    const ref = document.createElement('input');
+    ref.name = name;
+    form.register(name).ref(ref);
+
+    await form.trigger();
+
+    expect(form.getFieldState(name).error?.ref).toBe(ref);
+    expect(ref.validationMessage).toBe('Invalid');
+  });
+
+  it.each(['contacts["x.1.email"]', 'contacts[home.1.email]', 'user.2fa'])(
+    'preserves the native message for the literal key in %s',
+    async (name) => {
+      const ref = document.createElement('input');
+      const schema: yup.AnyObjectSchema = yup
+        .object()
+        .test('custom', 'Invalid', (_, ctx) => ctx.createError({ path: name }));
+
+      await yupResolver(schema)({}, undefined, {
+        fields: { [name]: { name, ref } },
+        names: [name],
+        shouldUseNativeValidation: true,
+      });
+
+      expect(ref.validationMessage).toBe('Invalid');
+    },
+  );
 
   it("should merge default yup resolver options with yup's options", async () => {
     const validateSpy = vi.spyOn(schema, 'validate');
