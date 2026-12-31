@@ -141,6 +141,83 @@ describe('valibotResolver', () => {
     expect(issues).toMatchObject([{ message: 'Invalid email' }]);
   });
 
+  describe('union', () => {
+    const contact = v.union([
+      v.object({ type: v.literal('email'), email: v.string('Enter an email') }),
+      v.object({ type: v.literal('phone'), phone: v.number('Enter a phone') }),
+    ]);
+    const options = { fields: {}, shouldUseNativeValidation };
+
+    it('should return the field errors of a union at the root', async () => {
+      const result = await valibotResolver(contact)(
+        { type: 'phone', phone: NaN },
+        undefined,
+        options,
+      );
+
+      expect(result.errors).toMatchObject({
+        '': { type: 'union' },
+        phone: { message: 'Enter a phone', type: 'number' },
+      });
+    });
+
+    it('should return the field errors of a union in a field array', async () => {
+      const result = await valibotResolver(
+        v.object({ contacts: v.array(contact) }),
+      )(
+        {
+          contacts: [
+            { type: 'phone', phone: 1 },
+            { type: 'phone', phone: NaN },
+          ],
+        },
+        undefined,
+        options,
+      );
+
+      expect(result.errors).toMatchObject({
+        contacts: [
+          undefined,
+          { phone: { message: 'Enter a phone', type: 'number' } },
+        ],
+      });
+    });
+
+    it('should return the field errors of a union inside a union', async () => {
+      const schema = v.object({
+        contact: v.union([
+          contact,
+          v.object({ type: v.literal('fax'), fax: v.number('Enter a fax') }),
+        ]),
+      });
+      const result = await valibotResolver(schema)(
+        { contact: { type: 'phone', phone: NaN } },
+        undefined,
+        options,
+      );
+
+      expect(result.errors).toMatchObject({
+        contact: { phone: { message: 'Enter a phone', type: 'number' } },
+      });
+    });
+
+    it('should keep the message of the union for its own field', async () => {
+      const schema = v.object({
+        id: v.union([v.string(), v.number()], 'Enter an id'),
+      });
+      const result = await valibotResolver(schema)(
+        // @ts-expect-error - Testing invalid input
+        { id: true },
+        undefined,
+        options,
+      );
+
+      expect(result.errors).toMatchObject({
+        id: { message: 'Enter an id', type: 'union' },
+      });
+    });
+  });
+
   it('should return an object-level issue on the empty path', async () => {
     const crossFieldSchema = v.pipe(
       v.object({ password: v.string(), confirm: v.string() }),

@@ -6,7 +6,13 @@ import {
   appendErrors,
 } from 'react-hook-form';
 import { getDotPath, safeParseAsync } from 'valibot';
-import { BaseSchema, BaseSchemaAsync, Config, InferIssue } from 'valibot';
+import {
+  BaseIssue,
+  BaseSchema,
+  BaseSchemaAsync,
+  Config,
+  InferIssue,
+} from 'valibot';
 
 export function valibotResolver<Input extends FieldValues, Context, Output>(
   schema: BaseSchema<Input, Output, any> | BaseSchemaAsync<Input, Output, any>,
@@ -91,7 +97,9 @@ export function valibotResolver<Input extends FieldValues, Context, Output>(
       const errors: Record<string, FieldError> = Object.create(null);
 
       // Iterate over issues to add them to errors object
-      result.issues.forEach((issue) => {
+      const issues = result.issues.slice();
+      for (let i = 0; i < issues.length; i++) {
+        const issue = issues[i];
         // Object-level checks report no dot path; keep them on the empty key
         const path = getDotPath(issue) ?? '';
 
@@ -117,7 +125,21 @@ export function valibotResolver<Input extends FieldValues, Context, Output>(
               : issue.message,
           ) as FieldError;
         }
-      });
+
+        // A failed union keeps the errors of its options in `issues`, with
+        // paths relative to the union. Only the ones for nested fields are
+        // needed, the union itself is already reported.
+        if (issue.issues) {
+          issue.issues.forEach((e: BaseIssue<unknown>) => {
+            if (e.path || e.issues) {
+              issues.push({
+                ...e,
+                path: [...(issue.path || []), ...(e.path || [])],
+              });
+            }
+          });
+        }
+      }
 
       // Return resolver result with errors
       return {
