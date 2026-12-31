@@ -3,46 +3,12 @@ import {
   FieldError,
   FieldValues,
   Resolver,
-  ResolverOptions,
   appendErrors,
-  get,
-  set,
 } from 'react-hook-form';
 import * as Yup from 'yup';
 
-function getFieldPath(path: string, fields: FieldValues) {
-  const field = get(fields, path);
-  if (
-    field &&
-    typeof field === 'object' &&
-    'ref' in field &&
-    'name' in field &&
-    typeof field.name === 'string'
-  ) {
-    return field.name;
-  }
-  if (!path.includes('[')) {
-    return path;
-  }
-
-  // For unregistered paths, let RHF build the same branch as toNestErrors.
-  let node: FieldValues | null = {};
-  set(node, path, null);
-  const keys: string[] = [];
-  while (node) {
-    const key: string = Object.keys(node)[0];
-    if (!key) {
-      return path;
-    }
-    keys.push(key);
-    node = node[key];
-  }
-  return keys.join('.');
-}
-
 function parseErrorSchema(
   error: Yup.ValidationError,
-  fields: ResolverOptions<FieldValues>['fields'],
   validateAllFieldCriteria: boolean,
 ) {
   // A null-prototype accumulator avoids false-positive hits from inherited
@@ -56,7 +22,11 @@ function parseErrorSchema(
   return issues.reduce<Record<string, FieldError>>((previous, error) => {
     // A pathless ValidationError represents the form-level error, just as
     // Yup's ordinary object-level checks report the empty path.
-    const path = getFieldPath(error.path ?? '', fields);
+    const rawPath = error.path ?? '';
+    // Match Yup's array indices without rewriting dots inside bracketed keys.
+    const path = /\[(?!\d+\])/.test(rawPath)
+      ? rawPath
+      : rawPath.replace(/\.(\d+)(?=\.|\[|$)/g, '[$1]');
     if (!previous[path]) {
       previous[path] = { message: error.message, type: error.type! };
     }
@@ -170,7 +140,6 @@ export function yupResolver<Input extends FieldValues, Context, Output>(
         errors: toNestErrors(
           parseErrorSchema(
             e,
-            options.fields,
             !options.shouldUseNativeValidation &&
               options.criteriaMode === 'all',
           ),

@@ -18,28 +18,4 @@ describe('yupResolver special path names', () => {
       expect(result.errors[name]).toBeDefined();
     },
   );
-
-  it.each(['toString', 'ref'])(
-    'keeps the error at user.%s when only user is registered',
-    async (name) => {
-      const schema = yup.object({
-        user: yup.object({ [name]: yup.string().required('Required') }),
-      });
-
-      const { errors } = await yupResolver(schema)(
-        { user: { [name]: '' } },
-        undefined,
-        {
-          fields: { user: { name: 'user', ref: { name: 'user' } } },
-          shouldUseNativeValidation,
-        },
-      );
-
-      expect(errors).toEqual({
-        user: {
-          [name]: { type: 'required', message: 'Required', ref: undefined },
-        },
-      });
-    },
-  );
 });

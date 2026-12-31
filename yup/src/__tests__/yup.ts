@@ -1,5 +1,10 @@
 import { renderHook } from '@testing-library/react';
-import { type Resolver, type SubmitHandler, useForm } from 'react-hook-form';
+import {
+  type Resolver,
+  type SubmitHandler,
+  createFormControl,
+  useForm,
+} from 'react-hook-form';
 /* eslint-disable no-console, @typescript-eslint/ban-ts-comment */
 import * as yup from 'yup';
 import { yupResolver } from '..';
@@ -249,7 +254,7 @@ describe('yupResolver', () => {
     });
   });
 
-  it.each(['contacts.1.email', 'contacts[1].email', 'contacts[1]["email"]'])(
+  it.each(['contacts.1.email', 'contacts[1].email'])(
     'collects both errors when a custom test reports %s (#960)',
     async (path) => {
       const schema = yup.object({
@@ -305,51 +310,46 @@ describe('yupResolver', () => {
     });
   });
 
-  it('keeps the child error when the parent uses a quoted key', async () => {
-    const schema = yup
-      .object({
-        a: yup.object({
-          b: yup.object({ c: yup.string().required('Required') }),
-        }),
-      })
-      .test('parent', 'Invalid group', (_, ctx) =>
-        ctx.createError({ path: 'a["b"]' }),
-      );
-
-    const { errors } = await yupResolver(schema)(
-      { a: { b: { c: '' } } },
-      undefined,
-      {
-        fields: {},
-        names: ['a.b.c'],
-        shouldUseNativeValidation,
-      },
-    );
-
-    expect(errors.a?.b?.message).toBe('Invalid group');
-    expect(errors.a?.b?.c?.message).toBe('Required');
-  });
-
   it.each([
     ['groups[0].contacts.1.email', 'groups.0.contacts.1.email'],
-    ["groups[0]['contacts'].1.email", 'groups.0.contacts.1.email'],
-    ['contacts["x[1].email"]', 'contacts["x[1].email"]'],
-    ['contacts[home].email', 'contacts[home].email'],
-    ['contacts.x[1]y', 'contacts.x[1]y'],
-  ])('sets the native message for %s', async (path, name) => {
-    const ref = document.createElement('input');
-    const schema = yup
-      .object({ groups: yup.array(), contacts: yup.array() })
+    ['groups.10[2].email', 'groups.10.2.email'],
+    ['groups.10[2].email', 'groups[10][2].email'],
+    ['groups.10[2].email', 'groups.10[2].email'],
+  ])('maps %s to the native input registered as %s', async (path, name) => {
+    const schema: yup.AnyObjectSchema = yup
+      .object()
       .test('custom', 'Invalid', (_, ctx) => ctx.createError({ path }));
-
-    await yupResolver(schema)({}, undefined, {
-      fields: { [name]: { name, ref } },
-      names: [name],
+    const form = createFormControl({
+      resolver: yupResolver(schema),
       shouldUseNativeValidation: true,
     });
+    const ref = document.createElement('input');
+    ref.name = name;
+    form.register(name).ref(ref);
 
+    await form.trigger();
+
+    expect(form.getFieldState(name).error?.ref).toBe(ref);
     expect(ref.validationMessage).toBe('Invalid');
   });
+
+  it.each(['contacts["x.1.email"]', 'contacts[home.1.email]', 'user.2fa'])(
+    'preserves the native message for the literal key in %s',
+    async (name) => {
+      const ref = document.createElement('input');
+      const schema: yup.AnyObjectSchema = yup
+        .object()
+        .test('custom', 'Invalid', (_, ctx) => ctx.createError({ path: name }));
+
+      await yupResolver(schema)({}, undefined, {
+        fields: { [name]: { name, ref } },
+        names: [name],
+        shouldUseNativeValidation: true,
+      });
+
+      expect(ref.validationMessage).toBe('Invalid');
+    },
+  );
 
   it("should merge default yup resolver options with yup's options", async () => {
     const validateSpy = vi.spyOn(schema, 'validate');

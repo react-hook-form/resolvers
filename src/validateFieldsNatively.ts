@@ -17,7 +17,7 @@ const setCustomValidity = (
     const error: FieldError | undefined =
       errors[fieldPath] ??
       get(errors, fieldPath) ??
-      errors[fieldPath.replace(/\.(\d+)(?=\.|$)/g, '[$1]')];
+      errors[fieldPath.replace(/\.(\d+)(?=\.|\[\d+\]|$)/g, '[$1]')];
     ref.setCustomValidity((error && error.message) || '');
 
     ref.reportValidity();
