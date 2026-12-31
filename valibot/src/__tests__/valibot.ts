@@ -201,6 +201,37 @@ describe('valibotResolver', () => {
       });
     });
 
+    it.each(['type', 'message', 'types', 'ref'])(
+      'should not overwrite the error of a union with a nested field named %s',
+      async (name) => {
+        const schema = v.object({
+          contact: v.union(
+            [
+              v.object({ [name]: v.literal('email'), email: v.string() }),
+              v.object({
+                [name]: v.literal('phone'),
+                phone: v.number('Enter a phone'),
+              }),
+            ],
+            'Enter a contact',
+          ),
+        });
+        const result = await valibotResolver(schema)(
+          { contact: { [name]: 'phone', phone: NaN } },
+          undefined,
+          options,
+        );
+
+        expect(result.errors.contact).toMatchObject({
+          message: 'Enter a contact',
+          type: 'union',
+          ref: undefined,
+          phone: { message: 'Enter a phone', type: 'number' },
+        });
+        expect(result.errors.contact).not.toHaveProperty('types');
+      },
+    );
+
     it('should keep the message of the union for its own field', async () => {
       const schema = v.object({
         id: v.union([v.string(), v.number()], 'Enter an id'),

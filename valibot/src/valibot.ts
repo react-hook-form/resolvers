@@ -14,6 +14,8 @@ import {
   InferIssue,
 } from 'valibot';
 
+const fieldErrorKeys: unknown[] = ['type', 'message', 'types', 'ref'];
+
 export function valibotResolver<Input extends FieldValues, Context, Output>(
   schema: BaseSchema<Input, Output, any> | BaseSchemaAsync<Input, Output, any>,
   schemaOptions?: Partial<
@@ -131,7 +133,12 @@ export function valibotResolver<Input extends FieldValues, Context, Output>(
         // needed, the union itself is already reported.
         if (issue.issues) {
           issue.issues.forEach((e: BaseIssue<unknown>) => {
-            if (e.path || e.issues) {
+            // A nested field with one of these names would overwrite a part
+            // of the union's own error. At the root they can't collide.
+            const overwritesUnionError =
+              issue.path?.length && fieldErrorKeys.includes(e.path?.[0].key);
+
+            if ((e.path || e.issues) && !overwritesUnionError) {
               issues.push({
                 ...e,
                 path: [...(issue.path || []), ...(e.path || [])],
