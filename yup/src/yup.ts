@@ -15,6 +15,7 @@ function getFieldPath(path: string, fields: FieldValues) {
   if (
     field &&
     typeof field === 'object' &&
+    'ref' in field &&
     'name' in field &&
     typeof field.name === 'string'
   ) {
