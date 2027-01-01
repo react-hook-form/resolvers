@@ -14,7 +14,10 @@ import {
   InferIssue,
 } from 'valibot';
 
-const fieldErrorKeys: unknown[] = ['type', 'message', 'types', 'ref'];
+// A failed union at the root has no field for its error, so the form can't show
+// what is wrong. Get the field errors of its options from the nested issues.
+const getFieldIssues = (issue: BaseIssue<unknown>): BaseIssue<unknown>[] =>
+  issue.path ? [issue] : (issue.issues || []).flatMap(getFieldIssues);
 
 export function valibotResolver<Input extends FieldValues, Context, Output>(
   schema: BaseSchema<Input, Output, any> | BaseSchemaAsync<Input, Output, any>,
@@ -99,9 +102,11 @@ export function valibotResolver<Input extends FieldValues, Context, Output>(
       const errors: Record<string, FieldError> = Object.create(null);
 
       // Iterate over issues to add them to errors object
-      const issues = result.issues.slice();
-      for (let i = 0; i < issues.length; i++) {
-        const issue = issues[i];
+      const issues = result.issues.flatMap((issue: BaseIssue<unknown>) =>
+        issue.path ? [issue] : [issue, ...getFieldIssues(issue)],
+      );
+
+      issues.forEach((issue: BaseIssue<unknown>) => {
         // Object-level checks report no dot path; keep them on the empty key
         const path = getDotPath(issue) ?? '';
 
@@ -127,26 +132,7 @@ export function valibotResolver<Input extends FieldValues, Context, Output>(
               : issue.message,
           ) as FieldError;
         }
-
-        // A failed union keeps the errors of its options in `issues`, with
-        // paths relative to the union. Only the ones for nested fields are
-        // needed, the union itself is already reported.
-        if (issue.issues) {
-          issue.issues.forEach((e: BaseIssue<unknown>) => {
-            // A nested field with one of these names would overwrite a part
-            // of the union's own error. At the root they can't collide.
-            const overwritesUnionError =
-              issue.path?.length && fieldErrorKeys.includes(e.path?.[0].key);
-
-            if ((e.path || e.issues) && !overwritesUnionError) {
-              issues.push({
-                ...e,
-                path: [...(issue.path || []), ...(e.path || [])],
-              });
-            }
-          });
-        }
-      }
+      });
 
       // Return resolver result with errors
       return {
