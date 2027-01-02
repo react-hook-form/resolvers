@@ -538,11 +538,14 @@ The fastest JSON validator for Node.js and browser
 [![npm](https://img.shields.io/bundlephobia/minzip/ajv?style=for-the-badge)](https://bundlephobia.com/result?p=ajv)
 
 ```tsx
+import type { JSONSchemaType } from 'ajv';
 import { useForm } from 'react-hook-form';
 import { ajvResolver } from '@hookform/resolvers/ajv';
 
+type FormValues = { username: string; password: string };
+
 // must use `minLength: 1` to implement required field
-const schema = {
+const schema: JSONSchemaType<FormValues> = {
   type: 'object',
   properties: {
     username: {
@@ -565,7 +568,7 @@ const App = () => {
     register,
     handleSubmit,
     formState: { errors },
-  } = useForm({
+  } = useForm<FormValues>({
     resolver: ajvResolver(schema),
   });
 

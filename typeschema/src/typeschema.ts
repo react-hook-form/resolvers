@@ -73,8 +73,8 @@ export function typeschemaResolver<Input extends FieldValues, Context, Output>(
  * @returns {Resolver} A resolver function compatible with react-hook-form
  * @example
  * const schema = z.object({
- *   name: z.string().required(),
- *   age: z.number().required(),
+ *   name: z.string(),
+ *   age: z.number(),
  * });
  *
  * useForm({
