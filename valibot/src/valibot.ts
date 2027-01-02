@@ -42,8 +42,8 @@ export function valibotResolver<Input extends FieldValues, Context, Output>(
  * @returns {Resolver<InferOutput<typeof schema>>} A resolver function compatible with react-hook-form
  * @example
  * const schema = valibot.object({
- *   name: valibot.string().minLength(2),
- *   age: valibot.number().min(18)
+ *   name: valibot.pipe(valibot.string(), valibot.minLength(2)),
+ *   age: valibot.pipe(valibot.number(), valibot.minValue(18))
  * });
  *
  * useForm({

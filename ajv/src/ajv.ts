@@ -76,15 +76,19 @@ const parseErrorSchema = (
  * @param {string} [resolverOptions.mode='async'] - Validation mode
  * @returns {Resolver<Schema>} A resolver function compatible with react-hook-form
  * @example
- * const schema = ajv.compile({
+ * import type { JSONSchemaType } from 'ajv';
+ *
+ * type FormValues = { name: string; age: number };
+ * const schema: JSONSchemaType<FormValues> = {
  *   type: 'object',
  *   properties: {
  *     name: { type: 'string' },
  *     age: { type: 'number' }
- *   }
- * });
+ *   },
+ *   required: ['name', 'age'],
+ * };
  *
- * useForm({
+ * useForm<FormValues>({
  *   resolver: ajvResolver(schema)
  * });
  */
